@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Nilai palsu pada test Go"
+regexes = ['''synthetic-(csrf|rate|idem)-secret-0123456789abcdef''']
