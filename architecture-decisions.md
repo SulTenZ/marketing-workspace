@@ -161,3 +161,9 @@ Pemilik produk meminta minimal 6 karakter karena aplikasi hanya dipakai dua oran
 Tanggal: 30 Desember 2026 WITA. Status: diuji lokal; perilaku header di Vercel dibuktikan pada M1-10.
 
 Vercel menimpa `X-Forwarded-For`/`X-Real-IP`, sehingga API hanya melihat IP server web dan batas 30 login per IP akan dipakai bersama. Server web mengirim IP pengunjung lewat `X-UM-Client-IP` beserta `PROXY_SECRET`; API mempercayainya hanya bila rahasia cocok. Header bernama sama dari browser dibuang oleh allowlist proxy. Ini menggantikan bagian IP klien pada ADR-007.
+
+## ADR-012 — Paket entry untuk builder Go Vercel
+
+Tanggal: 30 Desember 2026 WITA. Status: build Vercel ditiru secara lokal; deployment dibuktikan pada M1-10.
+
+Builder Go Vercel mengganti nama module menjadi `handler`, sehingga `api/index.go` tidak boleh mengimpor `internal/` langsung. Paket tipis `apps/api/entry` membuka `app.FromEnvironment` untuk adapter tersebut. Deploy dikirim dari salinan `git archive HEAD`, bukan folder kerja, agar `.tools/` dan `.cache/` tidak ikut terunggah.

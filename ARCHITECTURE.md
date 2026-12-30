@@ -98,6 +98,7 @@ marketing-workspace/
       package.json
     api/
       api/index.go
+      entry/entry.go
       cmd/server/main.go
       cmd/bootstrap/main.go
       cmd/migrate/main.go           # runner migration, koneksi direct

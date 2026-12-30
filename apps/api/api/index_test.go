@@ -3,6 +3,8 @@ package handler
 import (
 	"encoding/json"
 	"net/http/httptest"
+	"os"
+	"strings"
 	"testing"
 
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
@@ -32,5 +34,16 @@ func TestExportedHandlerUsesSharedHTTPBoundary(t *testing.T) {
 	Handler(w, httptest.NewRequest("POST", "/api/v1/tasks/synthetic", nil))
 	if w.Code != 403 {
 		t.Fatalf("adapter bypassed Origin guard: %d", w.Code)
+	}
+}
+
+// Builder Go Vercel mengganti nama module, sehingga impor internal/ di sini gagal hanya saat deploy.
+func TestAdapterDoesNotImportInternal(t *testing.T) {
+	source, err := os.ReadFile("index.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(source), "/internal/") {
+		t.Fatal("api/index.go must reach internal packages through entry")
 	}
 }
