@@ -1,0 +1,700 @@
+openapi: 3.0.3
+info:
+  title: Unggulmart Marketing Workspace API
+  version: 1.0.0
+  description: |
+    Kontrak endpoint M1 (auth, users, settings, audit administrasi, health). Endpoint
+    domain lain dari PRD §14.2 ditambahkan bersama milestone-nya. Endpoint di sini
+    adalah kontrak; status implementasi handler ada di TODO.md.
+
+    Instant dikirim sebagai RFC3339 UTC. Unknown field pada body ditolak 400.
+    Semua POST/PUT/PATCH/DELETE wajib membawa header Origin yang tepat (diisi browser).
+
+    Kode error yang menentukan perilaku klien: `SESSION_INVALID` (401, login ulang),
+    `INVALID_CREDENTIALS` (401 dari login), `INVALID_ORIGIN`, `INVALID_CSRF`,
+    `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT` dan
+    `IDEMPOTENCY_CONFLICT` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
+servers:
+  - url: /api/v1
+tags:
+  - name: auth
+  - name: users
+  - name: admin
+  - name: health
+security:
+  - SessionCookie: []
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Masuk dengan username atau email
+      description: Pesan kegagalan sama untuk akun tidak ada, password salah, atau akun nonaktif.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [identifier, password]
+              properties:
+                identifier: { type: string, minLength: 1, maxLength: 254 }
+                password: { type: string, format: password, minLength: 1, maxLength: 128 }
+            example: { identifier: pengguna, password: contoh-frasa-sandi }
+      responses:
+        '200': { $ref: '#/components/responses/SessionStarted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Cabut sesi aktif dan hapus cookie
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      responses:
+        '204':
+          description: Sesi dicabut
+          headers:
+            Set-Cookie:
+              description: Menghapus cookie sesi
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /auth/me:
+    get:
+      tags: [auth]
+      operationId: getSession
+      summary: Pengguna dan sesi aktif
+      description: Tidak merotasi csrf_token, sehingga aman dipanggil dari beberapa tab.
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /auth/change-password:
+    post:
+      tags: [auth]
+      operationId: changePassword
+      summary: Ganti password sendiri
+      description: |
+        Mencabut semua sesi lama dan membuat sesi baru. current_password yang salah
+        menghasilkan 422 pada field tersebut, bukan 401.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password, minLength: 1, maxLength: 128 }
+                new_password: { $ref: '#/components/schemas/NewPassword' }
+            example: { current_password: contoh-frasa-lama, new_password: contoh-frasa-baru }
+      responses:
+        '200': { $ref: '#/components/responses/SessionStarted' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Daftar ringkas pengguna untuk pemilihan PIC/reviewer
+      parameters:
+        - $ref: '#/components/parameters/Active'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Pengguna tanpa email atau data administrasi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserSummary' }
+                  page: { $ref: '#/components/schemas/Page' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /admin/users:
+    get:
+      tags: [admin]
+      operationId: listAdminUsers
+      summary: Daftar akun lengkap (Supervisor)
+      parameters:
+        - $ref: '#/components/parameters/Active'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Daftar akun
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AdminUser' }
+                  page: { $ref: '#/components/schemas/Page' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [admin]
+      operationId: createUser
+      summary: Buat akun dengan password sementara (Supervisor)
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, display_name, role, temporary_password]
+              properties:
+                username: { $ref: '#/components/schemas/Username' }
+                email: { $ref: '#/components/schemas/NullableEmail' }
+                display_name: { $ref: '#/components/schemas/DisplayName' }
+                role: { $ref: '#/components/schemas/Role' }
+                temporary_password: { $ref: '#/components/schemas/NewPassword' }
+            example:
+              username: pengguna
+              display_name: Pengguna Contoh
+              role: staff
+              temporary_password: contoh-frasa-sementara
+      responses:
+        '201':
+          description: Akun dibuat; must_change_password bernilai true
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /admin/users/{id}:
+    patch:
+      tags: [admin]
+      operationId: updateUser
+      summary: Ubah profil, role, atau status akun (Supervisor)
+      description: |
+        Perubahan role dan deaktivasi mencabut semua sesi akun. Ditolak 409 bila
+        menghilangkan Supervisor aktif terakhir atau akun masih memegang tanggung jawab terbuka.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version]
+              minProperties: 2
+              properties:
+                expected_version: { $ref: '#/components/schemas/Version' }
+                username: { $ref: '#/components/schemas/Username' }
+                email: { $ref: '#/components/schemas/NullableEmail' }
+                display_name: { $ref: '#/components/schemas/DisplayName' }
+                role: { $ref: '#/components/schemas/Role' }
+                is_active: { type: boolean }
+            example: { expected_version: 1, is_active: false }
+      responses:
+        '200':
+          description: Akun setelah perubahan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /admin/users/{id}/reset-password:
+    post:
+      tags: [admin]
+      operationId: resetUserPassword
+      summary: Tetapkan password sementara (Supervisor)
+      description: Mewajibkan penggantian password dan mencabut semua sesi akun.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [temporary_password, expected_version]
+              properties:
+                temporary_password: { $ref: '#/components/schemas/NewPassword' }
+                expected_version: { $ref: '#/components/schemas/Version' }
+            example: { temporary_password: contoh-frasa-sementara, expected_version: 1 }
+      responses:
+        '200':
+          description: Akun setelah reset
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /admin/settings:
+    get:
+      tags: [admin]
+      operationId: getSettings
+      summary: Pengaturan workspace (Supervisor)
+      responses:
+        '200':
+          description: Pengaturan saat ini
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+    patch:
+      tags: [admin]
+      operationId: updateSettings
+      summary: Ubah jam default reminder (Supervisor)
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [default_reminder_time, expected_version]
+              properties:
+                default_reminder_time: { $ref: '#/components/schemas/LocalTime' }
+                expected_version: { $ref: '#/components/schemas/Version' }
+            example: { default_reminder_time: '08:30', expected_version: 1 }
+      responses:
+        '200':
+          description: Pengaturan setelah perubahan
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SettingsEnvelope' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /admin/audit:
+    get:
+      tags: [admin]
+      operationId: listAuditLogs
+      summary: Riwayat administrasi, terbaru lebih dulu (Supervisor)
+      parameters:
+        - in: query
+          name: actor_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: action
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - in: query
+          name: from
+          description: Tanggal awal WITA, inklusif
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          description: Tanggal akhir WITA, inklusif
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Entri audit dengan rahasia yang sudah diredaksi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, page]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditLog' }
+                  page: { $ref: '#/components/schemas/Page' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /healthz:
+    servers:
+      - url: /
+        description: Langsung ke backend, tidak diteruskan proxy web
+    get:
+      tags: [health]
+      operationId: getLiveness
+      summary: Proses API hidup
+      security: []
+      responses:
+        '200': { $ref: '#/components/responses/Healthy' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /readyz:
+    servers:
+      - url: /
+        description: Langsung ke backend, tidak diteruskan proxy web
+    get:
+      tags: [health]
+      operationId: getReadiness
+      summary: Database dapat dijangkau
+      security:
+        - MonitoringToken: []
+      responses:
+        '200': { $ref: '#/components/responses/Healthy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/ServerError' }
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-um_session
+      description: Development HTTP localhost boleh memakai nama tanpa prefix __Host-.
+    CsrfHeader:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Nilai csrf_token dari login, auth/me, atau change-password.
+    MonitoringToken:
+      type: http
+      scheme: bearer
+  parameters:
+    UserId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      in: header
+      name: Idempotency-Key
+      required: true
+      description: Pertahankan nilai yang sama saat mengulang aksi yang sama.
+      schema: { type: string, format: uuid }
+    Active:
+      in: query
+      name: active
+      description: Tanpa filter, akun aktif dan nonaktif dikembalikan.
+      schema: { type: boolean }
+    Cursor:
+      in: query
+      name: cursor
+      description: Nilai opaque dari page.next_cursor.
+      schema: { type: string, minLength: 1, maxLength: 500 }
+    Limit:
+      in: query
+      name: limit
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+  headers:
+    RequestId:
+      description: Sama dengan error.request_id
+      schema: { type: string }
+  schemas:
+    Role: { type: string, enum: [supervisor, staff] }
+    Version: { type: integer, format: int64, minimum: 1 }
+    Username:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[^@\s]+$'
+      description: Unik tanpa membedakan huruf besar/kecil.
+    NullableEmail: { type: string, format: email, maxLength: 254, nullable: true }
+    DisplayName: { type: string, minLength: 1, maxLength: 100, pattern: '\S' }
+    NewPassword:
+      type: string
+      format: password
+      minLength: 12
+      maxLength: 128
+      description: Dihitung dalam Unicode code point; spasi diperbolehkan dan tidak dipotong.
+    LocalTime:
+      type: string
+      pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+      description: Jam WITA HH:MM
+      example: '09:00'
+    UserSummary:
+      type: object
+      required: [id, display_name, role, is_active]
+      properties:
+        id: { type: string, format: uuid }
+        display_name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        is_active: { type: boolean }
+    Session:
+      type: object
+      required: [user, csrf_token, expires_at, idle_expires_at]
+      properties:
+        user:
+          type: object
+          required: [id, username, email, display_name, role, must_change_password]
+          properties:
+            id: { type: string, format: uuid }
+            username: { type: string }
+            email: { type: string, nullable: true }
+            display_name: { type: string }
+            role: { $ref: '#/components/schemas/Role' }
+            must_change_password:
+              type: boolean
+              description: Bila true, hanya auth/me, change-password, dan logout yang tersedia.
+        csrf_token: { type: string, description: Simpan hanya di memori. }
+        expires_at: { type: string, format: date-time }
+        idle_expires_at: { type: string, format: date-time }
+    SessionEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Session' }
+    AdminUser:
+      type: object
+      required:
+        - id
+        - username
+        - email
+        - display_name
+        - role
+        - is_active
+        - must_change_password
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        email: { type: string, nullable: true }
+        display_name: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        is_active: { type: boolean }
+        must_change_password: { type: boolean }
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AdminUserEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/AdminUser' }
+    SettingsEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [default_reminder_time, version, updated_by, updated_at]
+          properties:
+            default_reminder_time: { $ref: '#/components/schemas/LocalTime' }
+            version: { $ref: '#/components/schemas/Version' }
+            updated_by: { type: string, format: uuid, nullable: true }
+            updated_at: { type: string, format: date-time }
+    AuditLog:
+      type: object
+      required:
+        - id
+        - actor_id
+        - subject_user_id
+        - entity_type
+        - action
+        - before_data
+        - after_data
+        - reason
+        - request_id
+        - created_at
+      properties:
+        id: { type: string, format: uuid }
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: null untuk pekerjaan sistem
+        subject_user_id: { type: string, format: uuid, nullable: true }
+        entity_type: { type: string }
+        action: { type: string }
+        before_data: { type: object, additionalProperties: true, nullable: true }
+        after_data: { type: object, additionalProperties: true, nullable: true }
+        reason: { type: string, nullable: true }
+        request_id: { type: string }
+        created_at: { type: string, format: date-time }
+    Page:
+      type: object
+      required: [next_cursor, has_more]
+      properties:
+        next_cursor: { type: string, nullable: true }
+        has_more: { type: boolean }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, fields, request_id]
+          properties:
+            code: { type: string, example: VALIDATION_FAILED }
+            message: { type: string, description: Pesan Bahasa Indonesia yang aman ditampilkan }
+            fields:
+              type: object
+              description: Pesan per field; kosong bila tidak relevan
+              additionalProperties: { type: string }
+            request_id: { type: string, example: req_example }
+  responses:
+    Session:
+      description: Sesi aktif
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SessionEnvelope' }
+    SessionStarted:
+      description: Sesi baru dibuat; sesi sebelumnya dirotasi
+      headers:
+        Set-Cookie:
+          description: Cookie sesi HttpOnly
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SessionEnvelope' }
+    Healthy:
+      description: Sehat
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [ok] }
+    BadRequest:
+      description: JSON atau query rusak
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Sesi atau kredensial tidak valid
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Izin, Origin, atau CSRF ditolak
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource tidak ditemukan
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Konflik version, state, keunikan, atau idempotency
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    PayloadTooLarge:
+      description: Body melebihi 256 KiB
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    UnsupportedMediaType:
+      description: Content-Type bukan application/json
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: Field tidak valid; lihat error.fields
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Terlalu banyak percobaan
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+        Retry-After:
+          description: Detik sebelum boleh mencoba lagi
+          required: true
+          schema: { type: integer, minimum: 1 }
+    ServerError:
+      description: 500 error internal, atau 503 layanan tidak tersedia/timeout
+      headers:
+        X-Request-ID: { $ref: '#/components/headers/RequestId' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

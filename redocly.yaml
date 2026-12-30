@@ -1,0 +1,9 @@
+telemetry: 'off'
+extends:
+  - recommended-strict
+rules:
+  # Workspace internal: tanpa lisensi publik dan portal dokumentasi per tag.
+  info-license: off
+  tag-description: off
+  # Liveness memang tidak memiliki respons 4xx.
+  operation-4xx-response: off

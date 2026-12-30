@@ -79,3 +79,21 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 dan
 **Pool.** `platform/db.OpenPool` memakai MaxConns 3, MinConns 0, dan mode query tanpa named prepared statement agar aman pada transaction pooling. Koneksi non-lokal tanpa TLS ditolak, termasuk default `sslmode=prefer`. `require` diterima tetapi tidak memverifikasi sertifikat; gunakan `verify-full`. Pool belum disambungkan ke router karena belum ada endpoint yang memerlukan database.
 
 **Detail schema yang tidak dirinci PRD.** Email wajib memuat `@`, pasangan dari larangan `@` pada username. token_hash wajib 32 byte (SHA-256). audit_logs.request_id wajib terisi, sehingga CLI/job membuat ID sendiri. must_change_password default true.
+
+## ADR-005 — Kontrak OpenAPI dan client M1-04
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal; belum ada handler yang memenuhi kontrak ini.
+
+**Cakupan.** openapi.yaml memuat endpoint M1: auth, users, admin users/settings/audit, dan health. Endpoint domain lain dari PRD §14.2 ditambahkan pada milestone masing-masing agar kontrak tidak menebak detail yang belum dikerjakan.
+
+**Tool.** openapi-typescript 7.13.0 membuat tipe, openapi-fetch 0.17.0 menjadi client bertipe, dan Redocly CLI 2.99.0 memvalidasi kontrak dengan telemetri dimatikan. openapi-typescript menyatakan peer TypeScript 5; `peerDependencyRules` mengizinkan TypeScript 6 karena generate, check drift, dan svelte-check lulus. Hapus pengecualian itu saat paketnya mendukung TypeScript 6.
+
+**Client.** CSRF, envelope, dan error ditangani satu middleware di client.ts, sehingga csrf.ts dan envelope.ts dari rancangan awal tidak dibuat. Token hidup di closure tiap client agar tidak terbagi antar pengguna saat SSR. Wrapper `resources/` ditambahkan ketika ada pemanggil nyata.
+
+**Default kontrak yang tidak dirinci PRD** (dapat diubah sebelum handler dibuat):
+
+- Username 1–64 karakter tanpa spasi, nama tampilan 1–100, identifier dan email maksimal 254.
+- Login, auth/me, dan change-password mengembalikan bentuk sesi yang sama, termasuk masa berlaku.
+- Login gagal memakai 401 `INVALID_CREDENTIALS`, berbeda dari 401 `SESSION_INVALID` yang memicu login ulang. current_password salah memakai 422.
+- Filter audit memakai tanggal WITA `from`/`to` inklusif.
+- `/readyz` memakai bearer token khusus monitoring. PRD hanya menyebut "monitoring terotorisasi"; variabel secret-nya ditetapkan saat endpoint dibuat.

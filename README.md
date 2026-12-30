@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-03 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-04 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -15,7 +15,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 | [SKILL.md](SKILL.md) | Panduan workflow berulang untuk proyek ini |
 | [WORKFLOW.md](WORKFLOW.md) | Otonomi, izin, verifikasi, dan serah terima |
 
-Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API akan berada di openapi.yaml pada M1-04; error umum mengikuti PRD §14. Belum ada endpoint domain/client API yang digenerate.
+Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1; handler-nya belum diimplementasikan.
 
 Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
@@ -122,6 +122,12 @@ Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibua
 
 `pnpm test:db` membutuhkan Docker. Script membuat PostgreSQL 17 sekali pakai pada port loopback acak, menjalankan test integrasi, lalu menghapus container. Tanpa `TEST_DATABASE_URL`, test integrasi dilewati oleh `pnpm test`; jadi `pnpm quality` saja tidak membuktikan perubahan schema.
 
+## Kontrak API dan client
+
+[openapi.yaml](openapi.yaml) adalah sumber tipe API. Setelah mengubahnya, jalankan `pnpm api:generate` dan commit hasilnya bersama kontrak; `src/lib/api/generated/` tidak diedit manual. `pnpm check:contract`, bagian dari `pnpm check`, memvalidasi kontrak beserta contohnya dan gagal bila tipe hasil generate sudah basi.
+
+Frontend memanggil API hanya melalui `createApiClient` di `apps/web/src/lib/api/client.ts`. Client mengirim token CSRF pada mutasi, menyimpannya di memori, dan melempar semua kegagalan sebagai `ApiError`. Buat client di browser atau per request; jangan membuat satu instance modul yang dipakai bersama saat SSR.
+
 ## Pemeriksaan lokal
 
 | Command dari root | Fungsi |
@@ -129,7 +135,8 @@ Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibua
 | `pnpm check:tooling` | Menolak runtime Node/Go yang berbeda dari pin |
 | `pnpm format` / `pnpm format:api` | Merapikan source web / Go |
 | `pnpm lint` | Prettier check dan ESLint web |
-| `pnpm check` | Tooling, Svelte/TypeScript, gofmt check, go vet |
+| `pnpm api:generate` / `pnpm check:contract` | Membuat tipe TypeScript dari openapi.yaml / memvalidasi kontrak dan drift |
+| `pnpm check` | Tooling, kontrak, Svelte/TypeScript, gofmt check, go vet |
 | `pnpm test` | Vitest dan go test |
 | `pnpm build` | Build web dengan adapter Vercel dan binary Go lokal di .cache/ |
 | `pnpm quality` | Seluruh checks, lint, test dan build di atas |
@@ -140,7 +147,7 @@ Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibua
 
 Go kini memiliki test config, boundary HTTP, adapter, dan launcher: empty-router 404, error/Origin, header/cookie forwarding fixture, redaksi, panic/partial response, timeout/cancellation/late write, body limit/UTF-8/unknown fields serta request ID konkuren. Jalankan `go test -race ./...` dari apps/api untuk race detector. Test tersebut tidak memakai database; test database dijalankan terpisah lewat `pnpm test:db`.
 
-Unit test bisnis dan frontend belum ada: Vitest masih mengizinkan nol test file. Test foundation/smoke ini belum membuktikan permission/auth/transaction atau readiness cloud; test bisnis ditambahkan bersama domain terkait. Svelte autofixer tidak tersedia pada sesi ini; compiler/svelte-check dipakai sebagai pemeriksaan alternatif.
+Vitest menguji client API (CSRF, error, jaringan); test bisnis dan komponen belum ada. Test foundation/smoke ini belum membuktikan permission/auth/transaction atau readiness cloud; test bisnis ditambahkan bersama domain terkait. Svelte autofixer tidak tersedia pada sesi ini; compiler/svelte-check dipakai sebagai pemeriksaan alternatif.
 
 Visual halaman fondasi diperiksa pada Chrome desktop. Sesi browser otomatis mencatat warning hydration pada favicon yang berubah menjadi SVG dengan atribut `data-codex-favicon-badge`; markup tersebut tidak berasal dari source proyek. Pemeriksaan ini bukan klaim runtime browser tanpa warning atau uji mobile; verifikasi kembali tanpa modifikasi favicon dari tooling saat menguji UI/auth berikutnya.
 

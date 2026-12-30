@@ -8,3 +8,8 @@ strictPeerDependencies: true
 # Hapus override ini setelah node-pre-gyp memakai tar >=8. Lihat ADR-003.
 overrides:
   '@mapbox/node-pre-gyp>tar': 8.2.3
+
+# openapi-typescript 7 menyatakan peer TypeScript 5, tetapi teruji dengan 6 (ADR-005).
+peerDependencyRules:
+  allowedVersions:
+    'openapi-typescript>typescript': '6'

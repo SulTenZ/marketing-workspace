@@ -73,10 +73,8 @@ marketing-workspace/
         routes/
         lib/
           api/
-            client.ts
-            csrf.ts
+            client.ts               # fetch bertipe, CSRF, normalisasi error
             errors.ts
-            envelope.ts
             generated/schema.d.ts
             resources/
           features/
