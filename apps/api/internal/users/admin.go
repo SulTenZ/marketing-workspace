@@ -3,9 +3,8 @@ package users
 import (
 	"context"
 	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"regexp"
 	"time"
 	"uuid"
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"unggulmart/marketing-workspace/apps/api/internal/auth"
+	"unggulmart/marketing-workspace/apps/api/internal/command"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 )
 
@@ -61,14 +61,6 @@ type Settings struct {
 	UpdatedAt           time.Time `json:"updated_at"`
 }
 
-// Command adalah identitas satu aksi admin. Payload hanya masuk fingerprint HMAC.
-type Command struct {
-	Actor   *auth.Session
-	Key     string
-	Route   string
-	Payload any
-}
-
 type CreateInput struct {
 	Username          string  `json:"username"`
 	Email             *string `json:"email"`
@@ -77,27 +69,16 @@ type CreateInput struct {
 	TemporaryPassword string  `json:"temporary_password"`
 }
 
-// Optional membedakan field yang tidak dikirim dari null.
-type Optional[T any] struct {
-	Set   bool
-	Value *T
-}
-
-func (o *Optional[T]) UnmarshalJSON(raw []byte) error {
-	o.Set = true
-	return json.Unmarshal(raw, &o.Value)
-}
-
 type UpdateInput struct {
-	ExpectedVersion int64            `json:"expected_version"`
-	Username        Optional[string] `json:"username"`
-	Email           Optional[string] `json:"email"`
-	DisplayName     Optional[string] `json:"display_name"`
-	Role            Optional[string] `json:"role"`
-	IsActive        Optional[bool]   `json:"is_active"`
+	ExpectedVersion int64                    `json:"expected_version"`
+	Username        command.Optional[string] `json:"username"`
+	Email           command.Optional[string] `json:"email"`
+	DisplayName     command.Optional[string] `json:"display_name"`
+	Role            command.Optional[string] `json:"role"`
+	IsActive        command.Optional[bool]   `json:"is_active"`
 }
 
-func (s *Service) Create(ctx context.Context, cmd Command, input CreateInput) (Account, error) {
+func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateInput) (Account, error) {
 	var none Account
 	email := ""
 	if input.Email != nil {
@@ -121,7 +102,7 @@ func (s *Service) Create(ctx context.Context, cmd Command, input CreateInput) (A
 	})
 }
 
-func (s *Service) Update(ctx context.Context, cmd Command, id string, input UpdateInput) (Account, error) {
+func (s *Service) Update(ctx context.Context, cmd command.Command, id string, input UpdateInput) (Account, error) {
 	var none Account
 	fields := map[string]string{}
 	if input.ExpectedVersion < 1 {
@@ -168,7 +149,12 @@ func (s *Service) Update(ctx context.Context, cmd Command, id string, input Upda
 				return entry{}, httpx.LastSupervisor
 			}
 		}
-		// Guard tanggung jawab terbuka ditambahkan bersama domainnya: M2, M3, M4.
+		// Guard review pending (M3) dan PIC event (M4) ditambahkan bersama domainnya.
+		if before.IsActive && !after.IsActive {
+			if err := rejectOpenTasks(ctx, tx, id); err != nil {
+				return entry{}, err
+			}
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE users SET username = $2, email = $3, display_name = $4, role = $5, is_active = $6,
 				version = version + 1, updated_at = now() WHERE id = $1`,
@@ -184,7 +170,7 @@ func (s *Service) Update(ctx context.Context, cmd Command, id string, input Upda
 	})
 }
 
-func (s *Service) ResetPassword(ctx context.Context, cmd Command, id, password string, version int64) (Account, error) {
+func (s *Service) ResetPassword(ctx context.Context, cmd command.Command, id, password string, version int64) (Account, error) {
 	hash, err := auth.HashPassword(password)
 	fields := map[string]string{}
 	note(fields, "temporary_password", err)
@@ -211,7 +197,7 @@ func (s *Service) Settings(ctx context.Context) (Settings, error) {
 	return readSettings(ctx, s.pool)
 }
 
-func (s *Service) UpdateSettings(ctx context.Context, cmd Command, reminder string, version int64) (Settings, error) {
+func (s *Service) UpdateSettings(ctx context.Context, cmd command.Command, reminder string, version int64) (Settings, error) {
 	fields := map[string]string{}
 	if !timePattern.MatchString(reminder) {
 		fields["default_reminder_time"] = "Gunakan format jam HH:MM."
@@ -250,7 +236,7 @@ func (s *Service) UpdateSettings(ctx context.Context, cmd Command, reminder stri
 }
 
 // mutateAccount menjalankan aksi terhadap satu akun lalu mengembalikan keadaan terkininya.
-func (s *Service) mutateAccount(ctx context.Context, cmd Command, id string, action func(pgx.Tx, string) (entry, error)) (Account, error) {
+func (s *Service) mutateAccount(ctx context.Context, cmd command.Command, id string, action func(pgx.Tx, string) (entry, error)) (Account, error) {
 	var result Account
 	err := s.mutate(ctx, cmd, func(tx pgx.Tx, replay *string) (entry, error) {
 		if replay != nil {
@@ -287,16 +273,11 @@ type entry struct {
 // mutate mengantrekan semua mutasi admin pada lock workspace_settings, memeriksa
 // ulang actor, menangani replay, dan menulis audit dalam transaksi yang sama.
 // Pada replay, action menerima subjek aksi semula (kosong untuk settings).
-func (s *Service) mutate(ctx context.Context, cmd Command, action func(tx pgx.Tx, replay *string) (entry, error), read func(pgx.Tx) error) error {
-	payload, err := json.Marshal(cmd.Payload)
+func (s *Service) mutate(ctx context.Context, cmd command.Command, action func(tx pgx.Tx, replay *string) (entry, error), read func(pgx.Tx) error) error {
+	fingerprint, err := cmd.Fingerprint(s.key)
 	if err != nil {
 		return err
 	}
-	mac := hmac.New(sha256.New, s.key)
-	mac.Write([]byte(cmd.Route + "\n"))
-	mac.Write(payload)
-	fingerprint := mac.Sum(nil)
-
 	if err := s.sessions.Limit(ctx, "admin", cmd.Actor.User.ID, adminPerActor); err != nil {
 		return err
 	}
@@ -354,6 +335,25 @@ func lockAccount(ctx context.Context, tx pgx.Tx, id string, version int64) (Acco
 	return account, err
 }
 
+// rejectOpenTasks berjalan setelah lock FOR UPDATE akun. Assignment mengunci akun yang sama
+// FOR SHARE, sehingga tugas baru pasti sudah commit atau akan melihat akun nonaktif.
+func rejectOpenTasks(ctx context.Context, tx pgx.Tx, id string) error {
+	var count int
+	var sample *string
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*), string_agg('TASK-' || number, ', ' ORDER BY number) FILTER (WHERE rank <= 5)
+		FROM (SELECT number, row_number() OVER (ORDER BY number) AS rank FROM tasks
+			WHERE assignee_id = $1 AND status <> 'done' AND archived_at IS NULL) open`, id).Scan(&count, &sample); err != nil {
+		return err
+	}
+	if count == 0 {
+		return nil
+	}
+	return &httpx.Problem{Code: httpx.ActiveResponsibilities, Fields: map[string]string{
+		"is_active": fmt.Sprintf("Masih menjadi penanggung jawab %d tugas terbuka, antara lain %s. Pindahkan tugasnya dahulu.", count, *sample),
+	}}
+}
+
 func readAccount(ctx context.Context, tx pgx.Tx, id string) (Account, error) {
 	rows, _ := tx.Query(ctx, `SELECT `+accountColumns+` FROM users WHERE id = $1`, id)
 	account, err := pgx.CollectExactlyOneRow(rows, scanAccount)
@@ -389,7 +389,7 @@ func checkRole(value string) error {
 	return nil
 }
 
-func checkOptional(fields map[string]string, name string, value Optional[string], check func(string) error) {
+func checkOptional(fields map[string]string, name string, value command.Optional[string], check func(string) error) {
 	if !value.Set {
 		return
 	}
@@ -407,7 +407,7 @@ func note(fields map[string]string, name string, err error) {
 	}
 }
 
-func assign[T any](target *T, value Optional[T]) {
+func assign[T any](target *T, value command.Optional[T]) {
 	if value.Set {
 		*target = *value.Value
 	}

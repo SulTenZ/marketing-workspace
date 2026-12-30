@@ -14,6 +14,7 @@ describe('proxy', () => {
 					cookie: 'um_session=t',
 					'content-type': 'application/json',
 					'x-csrf-token': 'c',
+					'if-match': '"3"',
 					'x-forwarded-for': '192.0.2.1',
 					'x-real-ip': '192.0.2.1',
 					'x-um-client-ip': '192.0.2.9'
@@ -35,6 +36,7 @@ describe('proxy', () => {
 		expect(new TextDecoder().decode(sent!.init.body as ArrayBuffer)).toBe('{"a":1}');
 		expect(headers.get('cookie')).toBe('um_session=t');
 		expect(headers.get('x-csrf-token')).toBe('c');
+		expect(headers.get('if-match')).toBe('"3"');
 		expect(headers.get('x-forwarded-for') ?? headers.get('x-real-ip')).toBeNull();
 		expect(headers.get('x-um-client-ip')).toBe('192.0.2.1');
 		expect(headers.has('x-kosong')).toBe(false);

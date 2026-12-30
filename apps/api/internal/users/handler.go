@@ -6,12 +6,10 @@ import (
 	"net/url"
 	"time"
 	"unicode/utf8"
-	"uuid"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
-	"unggulmart/marketing-workspace/apps/api/internal/auth"
+	"unggulmart/marketing-workspace/apps/api/internal/command"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 )
 
@@ -76,26 +74,26 @@ func (s *Service) list(r *http.Request) (httpx.Page, []Account, error) {
 
 func (s *Service) HandleCreate(w http.ResponseWriter, r *http.Request) {
 	var input CreateInput
-	cmd, ok := command(w, r, &input)
+	cmd, ok := command.Read(w, r, &input)
 	if !ok {
 		return
 	}
 	account, err := s.Create(r.Context(), cmd, input)
-	respond(w, r, http.StatusCreated, account, err)
+	command.Respond(w, r, http.StatusCreated, account, err)
 }
 
 func (s *Service) HandleUpdate(w http.ResponseWriter, r *http.Request) {
 	var input UpdateInput
-	id, ok := pathID(w, r)
+	id, ok := command.PathID(w, r, "id")
 	if !ok {
 		return
 	}
-	cmd, ok := command(w, r, &input)
+	cmd, ok := command.Read(w, r, &input)
 	if !ok {
 		return
 	}
 	account, err := s.Update(r.Context(), cmd, id, input)
-	respond(w, r, http.StatusOK, account, err)
+	command.Respond(w, r, http.StatusOK, account, err)
 }
 
 func (s *Service) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
@@ -103,21 +101,21 @@ func (s *Service) HandleResetPassword(w http.ResponseWriter, r *http.Request) {
 		TemporaryPassword string `json:"temporary_password"`
 		ExpectedVersion   int64  `json:"expected_version"`
 	}
-	id, ok := pathID(w, r)
+	id, ok := command.PathID(w, r, "id")
 	if !ok {
 		return
 	}
-	cmd, ok := command(w, r, &input)
+	cmd, ok := command.Read(w, r, &input)
 	if !ok {
 		return
 	}
 	account, err := s.ResetPassword(r.Context(), cmd, id, input.TemporaryPassword, input.ExpectedVersion)
-	respond(w, r, http.StatusOK, account, err)
+	command.Respond(w, r, http.StatusOK, account, err)
 }
 
 func (s *Service) HandleSettings(w http.ResponseWriter, r *http.Request) {
 	settings, err := s.Settings(r.Context())
-	respond(w, r, http.StatusOK, settings, err)
+	command.Respond(w, r, http.StatusOK, settings, err)
 }
 
 func (s *Service) HandleUpdateSettings(w http.ResponseWriter, r *http.Request) {
@@ -125,12 +123,12 @@ func (s *Service) HandleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		DefaultReminderTime string `json:"default_reminder_time"`
 		ExpectedVersion     int64  `json:"expected_version"`
 	}
-	cmd, ok := command(w, r, &input)
+	cmd, ok := command.Read(w, r, &input)
 	if !ok {
 		return
 	}
 	settings, err := s.UpdateSettings(r.Context(), cmd, input.DefaultReminderTime, input.ExpectedVersion)
-	respond(w, r, http.StatusOK, settings, err)
+	command.Respond(w, r, http.StatusOK, settings, err)
 }
 
 type AuditLog struct {
@@ -187,45 +185,8 @@ func auditFilter(query url.Values) (actor, action, from, to *string, ok bool) {
 	}
 	date := func(value string) bool { _, err := time.Parse(time.DateOnly, value); return err == nil }
 	ok = true
-	actor = optional("actor_id", validUUID)
+	actor = optional("actor_id", command.ValidUUID)
 	action = optional("action", func(v string) bool { return v != "" && len(v) <= 100 && utf8.ValidString(v) })
 	from, to = optional("from", date), optional("to", date)
 	return actor, action, from, to, ok
-}
-
-// command membaca body beserta Idempotency-Key; false berarti error sudah dikirim.
-func command(w http.ResponseWriter, r *http.Request, input any) (Command, bool) {
-	key := r.Header.Get("Idempotency-Key")
-	if !validUUID(key) {
-		httpx.Fail(w, r, httpx.Invalid(map[string]string{"Idempotency-Key": "Header wajib berupa UUID."}))
-		return Command{}, false
-	}
-	if code := httpx.DecodeJSON(w, r, input); code != "" {
-		httpx.WriteError(w, r, code)
-		return Command{}, false
-	}
-	return Command{Actor: auth.Current(r.Context()), Key: key, Route: r.Method + " " + r.URL.Path, Payload: input}, true
-}
-
-func pathID(w http.ResponseWriter, r *http.Request) (string, bool) {
-	id := chi.URLParam(r, "id")
-	if !validUUID(id) {
-		httpx.WriteError(w, r, httpx.NotFound)
-		return "", false
-	}
-	return id, true
-}
-
-// validUUID hanya menerima bentuk 36 karakter agar cocok dengan kontrak.
-func validUUID(value string) bool {
-	_, err := uuid.Parse(value)
-	return err == nil && len(value) == 36
-}
-
-func respond(w http.ResponseWriter, r *http.Request, status int, data any, err error) {
-	if err != nil {
-		httpx.Fail(w, r, err)
-		return
-	}
-	httpx.WriteData(w, status, data)
 }

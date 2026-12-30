@@ -3,8 +3,8 @@ info:
   title: Unggulmart Marketing Workspace API
   version: 1.0.0
   description: |
-    Kontrak endpoint M1 (auth, users, settings, audit administrasi, health). Endpoint
-    domain lain dari PRD §14.2 ditambahkan bersama milestone-nya. Endpoint di sini
+    Kontrak endpoint M1 (auth, users, settings, audit administrasi, health) dan M2
+    (tugas, dashboard). Endpoint domain lain dari PRD §14.2 ditambahkan bersama milestone-nya. Endpoint di sini
     adalah kontrak; status implementasi handler ada di TODO.md.
 
     Instant dikirim sebagai RFC3339 UTC. Unknown field pada body ditolak 400.
@@ -14,12 +14,16 @@ info:
     `INVALID_CREDENTIALS` (401 dari login), `INVALID_ORIGIN`, `INVALID_CSRF`,
     `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT`,
     `IDEMPOTENCY_CONFLICT`, `IDENTIFIER_TAKEN` dan `LAST_SUPERVISOR` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
+    Tugas menambah 409 `INVALID_TRANSITION`, `REOPEN_REQUIRED`, `TASK_ARCHIVED`,
+    `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`; deaktivasi akun menambah 409
+    `ACTIVE_RESPONSIBILITIES`.
 servers:
   - url: /api/v1
 tags:
   - name: auth
   - name: users
   - name: admin
+  - name: tasks
   - name: health
 security:
   - SessionCookie: []
@@ -385,6 +389,517 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         default: { $ref: '#/components/responses/ServerError' }
+  /dashboard:
+    get:
+      tags: [tasks]
+      operationId: getDashboard
+      summary: Hitungan tugas dan 20 aktivitas tim terbaru
+      parameters:
+        - in: query
+          name: scope
+          schema: { type: string, enum: [mine, team], default: mine }
+      responses:
+        '200': { $ref: '#/components/responses/DashboardResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /activities:
+    get:
+      tags: [tasks]
+      operationId: listActivities
+      summary: Aktivitas tim, terbaru lebih dulu
+      description: |
+        Tanpa alasan dan data perubahan; keduanya ada pada riwayat tugas.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/ActivityList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks:
+    get:
+      tags: [tasks]
+      operationId: listTasks
+      summary: Daftar tugas, terbaru dibuat lebih dulu
+      parameters:
+        - in: query
+          name: scope
+          description: Diabaikan bila assignee_id dikirim.
+          schema: { type: string, enum: [mine, team], default: mine }
+        - in: query
+          name: status
+          schema: { $ref: '#/components/schemas/TaskStatus' }
+        - in: query
+          name: priority
+          schema: { $ref: '#/components/schemas/Priority' }
+        - in: query
+          name: assignee_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: overdue
+          schema: { type: boolean, default: false }
+        - in: query
+          name: archived
+          description: true hanya menampilkan arsip.
+          schema: { type: boolean, default: false }
+        - in: query
+          name: q
+          description: Dicari pada judul dan deskripsi.
+          schema: { type: string, minLength: 2, maxLength: 200 }
+        - in: query
+          name: due_from
+          description: Tanggal tenggat awal WITA, inklusif
+          schema: { type: string, format: date }
+        - in: query
+          name: due_to
+          description: Tanggal tenggat akhir WITA, inklusif
+          schema: { type: string, format: date }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/TaskList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [tasks]
+      operationId: createTask
+      summary: Buat tugas
+      description: |
+        PIC default adalah pembuat. PIC lain menerima satu notifikasi inbox.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}:
+    get:
+      tags: [tasks]
+      operationId: getTask
+      summary: Detail tugas
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+    patch:
+      tags: [tasks]
+      operationId: updateTask
+      summary: Ubah isi tugas (pembuat, PIC, atau Supervisor dengan alasan)
+      description: |
+        Hanya field yang dikirim yang berubah. Ditolak saat Review, Done, atau diarsipkan.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TaskUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/start:
+    post:
+      tags: [tasks]
+      operationId: startTask
+      summary: Mulai mengerjakan (PIC)
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/return-to-todo:
+    post:
+      tags: [tasks]
+      operationId: returnTask
+      summary: Kembalikan ke Belum Dimulai (PIC)
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/complete:
+    post:
+      tags: [tasks]
+      operationId: completeTask
+      summary: Tandai selesai tanpa review (PIC)
+      description: |
+        409 CHECKLIST_INCOMPLETE memuat item yang belum selesai pada fields.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/archive:
+    post:
+      tags: [tasks]
+      operationId: archiveTask
+      summary: Arsipkan tugas
+      description: |
+        Alasan juga dicatat sebagai alasan override bila aktor adalah Supervisor di luar tugas.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/restore:
+    post:
+      tags: [tasks]
+      operationId: restoreTask
+      summary: Pulihkan dari arsip
+      description: |
+        Alasan juga dicatat sebagai alasan override bila aktor adalah Supervisor di luar tugas.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/activity:
+    get:
+      tags: [tasks]
+      operationId: listTaskActivity
+      summary: Riwayat tugas, terbaru lebih dulu
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/TaskHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/comments:
+    get:
+      tags: [tasks]
+      operationId: listComments
+      summary: Komentar, terbaru lebih dulu
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/CommentList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [tasks]
+      operationId: addComment
+      summary: Tambah komentar (semua pengguna aktif)
+      description: |
+        Append-only dan tidak menaikkan versi tugas.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/CommentResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/checklist:
+    post:
+      tags: [tasks]
+      operationId: addChecklistItem
+      summary: Tambah item checklist
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChecklistCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/checklist/order:
+    put:
+      tags: [tasks]
+      operationId: reorderChecklist
+      summary: Urutkan ulang checklist
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChecklistOrder' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/checklist/{item_id}:
+    patch:
+      tags: [tasks]
+      operationId: updateChecklistItem
+      summary: Ubah atau centang item
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChecklistUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [tasks]
+      operationId: deleteChecklistItem
+      summary: Hapus item checklist
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/ItemId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/OverrideReason'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/links:
+    get:
+      tags: [tasks]
+      operationId: listLinks
+      summary: Link hasil pekerjaan
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+      responses:
+        '200': { $ref: '#/components/responses/LinkList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [tasks]
+      operationId: addLink
+      summary: Tambah link hasil pekerjaan
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LinkCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/links/{link_id}:
+    delete:
+      tags: [tasks]
+      operationId: deleteLink
+      summary: Hapus link
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/OverrideReason'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
   /healthz:
     servers:
       - url: /
@@ -432,6 +947,32 @@ components:
       name: id
       required: true
       schema: { type: string, format: uuid }
+    TaskId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    ItemId:
+      in: path
+      name: item_id
+      required: true
+      schema: { type: string, format: uuid }
+    LinkId:
+      in: path
+      name: link_id
+      required: true
+      schema: { type: string, format: uuid }
+    IfMatch:
+      in: header
+      name: If-Match
+      required: true
+      description: Versi tugas saat ini dalam tanda kutip.
+      schema: { type: string, example: '"3"' }
+    OverrideReason:
+      in: header
+      name: X-Admin-Override-Reason
+      description: Wajib bagi Supervisor di luar pembuat dan PIC. UTF-8 percent-encoded.
+      schema: { type: string }
     IdempotencyKey:
       in: header
       name: Idempotency-Key
@@ -579,6 +1120,242 @@ components:
         reason: { type: string, nullable: true }
         request_id: { type: string }
         created_at: { type: string, format: date-time }
+    TaskStatus: { type: string, enum: [todo, in_progress, review, done] }
+    Priority: { type: string, enum: [low, medium, high] }
+    TaskAction:
+      type: string
+      enum: [edit, comment, start, return_to_todo, complete, archive, restore]
+    OverrideReason:
+      type: string
+      maxLength: 5000
+      description: Wajib bagi Supervisor di luar pembuat dan PIC; diabaikan untuk pengguna lain.
+    TaskSummary:
+      type: object
+      required:
+        - id
+        - number
+        - title
+        - status
+        - priority
+        - creator
+        - assignee
+        - reviewer
+        - requires_review
+        - due_date
+        - due_at
+        - is_overdue
+        - checklist
+        - completed_at
+        - completed_by
+        - completion_method
+        - archived_at
+        - version
+        - content_revision
+        - created_at
+        - updated_at
+        - allowed_actions
+        - needs_override_reason
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, format: int64, description: Ditampilkan sebagai TASK-n }
+        title: { type: string }
+        status: { $ref: '#/components/schemas/TaskStatus' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        creator: { $ref: '#/components/schemas/UserSummary' }
+        assignee: { $ref: '#/components/schemas/UserSummary' }
+        reviewer: { type: object, allOf: [{ $ref: '#/components/schemas/UserSummary' }], nullable: true }
+        requires_review: { type: boolean }
+        due_date: { type: string, format: date, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true }
+        is_overdue: { type: boolean }
+        checklist:
+          type: object
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        completed_at: { type: string, format: date-time, nullable: true }
+        completed_by: { type: object, allOf: [{ $ref: '#/components/schemas/UserSummary' }], nullable: true }
+        completion_method: { type: string, enum: [direct, review-approved], nullable: true }
+        archived_at: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+        content_revision: { $ref: '#/components/schemas/Version' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        allowed_actions:
+          type: array
+          description: Untuk tampilan; izin dihitung ulang pada setiap mutasi.
+          items: { $ref: '#/components/schemas/TaskAction' }
+        needs_override_reason: { type: boolean, description: Pembaca adalah Supervisor di luar pembuat dan PIC. }
+    ChecklistItem:
+      type: object
+      required:
+        - id
+        - label
+        - is_checked
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        is_checked: { type: boolean }
+    TaskLink:
+      type: object
+      required:
+        - id
+        - label
+        - url
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        url: { type: string }
+    Task:
+      allOf:
+        - $ref: '#/components/schemas/TaskSummary'
+        - type: object
+          required: [description, checklist_items, links]
+          properties:
+            description: { type: string, description: Teks biasa }
+            checklist_items:
+              type: array
+              items: { $ref: '#/components/schemas/ChecklistItem' }
+            links:
+              type: array
+              items: { $ref: '#/components/schemas/TaskLink' }
+    Comment:
+      type: object
+      required:
+        - id
+        - author
+        - body
+        - created_at
+      properties:
+        id: { type: string, format: uuid }
+        author: { $ref: '#/components/schemas/UserSummary' }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+    Activity:
+      type: object
+      required:
+        - id
+        - task
+        - actor
+        - action
+        - created_at
+      properties:
+        id: { type: string, format: uuid }
+        task:
+          type: object
+          required: [id, number, title]
+          properties:
+            id: { type: string, format: uuid }
+            number: { type: integer, format: int64 }
+            title: { type: string }
+        actor: { $ref: '#/components/schemas/UserSummary' }
+        action: { type: string, example: task.start }
+        created_at: { type: string, format: date-time }
+    TaskHistoryEntry:
+      allOf:
+        - $ref: '#/components/schemas/Activity'
+        - type: object
+          required: [reason, before_data, after_data]
+          properties:
+            reason: { type: string, nullable: true }
+            before_data: { type: object, additionalProperties: true, nullable: true }
+            after_data: { type: object, additionalProperties: true, nullable: true }
+    TaskCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+        description: { type: string, maxLength: 20000 }
+        assignee_id: { type: string, format: uuid }
+        priority: { $ref: '#/components/schemas/Priority' }
+        due_date: { type: string, format: date, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
+    TaskUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+        title: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+        description: { type: string, maxLength: 20000 }
+        assignee_id: { type: string, format: uuid }
+        priority: { $ref: '#/components/schemas/Priority' }
+        due_date: { type: string, format: date, nullable: true }
+        due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+    VersionOnly:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+    VersionAndReason:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+        - reason
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+        reason: { type: string, minLength: 1, maxLength: 5000, pattern: '\S' }
+    CommentCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body: { type: string, minLength: 1, maxLength: 5000, pattern: '\S' }
+    ChecklistCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+        - expected_version
+      properties:
+        label: { type: string, minLength: 1, maxLength: 500, pattern: '\S' }
+        expected_version: { $ref: '#/components/schemas/Version' }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+    ChecklistUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+      properties:
+        label: { type: string, minLength: 1, maxLength: 500, pattern: '\S' }
+        is_checked: { type: boolean }
+        expected_version: { $ref: '#/components/schemas/Version' }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+    ChecklistOrder:
+      type: object
+      additionalProperties: false
+      required:
+        - ordered_ids
+        - expected_version
+      properties:
+        ordered_ids:
+          type: array
+          description: Semua item tepat satu kali.
+          maxItems: 100
+          items: { type: string, format: uuid }
+        expected_version: { $ref: '#/components/schemas/Version' }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+    LinkCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+        - url
+        - expected_version
+      properties:
+        label: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+        url: { type: string, maxLength: 2048, pattern: '^https?://' }
+        expected_version: { $ref: '#/components/schemas/Version' }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
     Page:
       type: object
       required: [next_cursor, has_more]
@@ -601,6 +1378,95 @@ components:
               additionalProperties: { type: string }
             request_id: { type: string, example: req_example }
   responses:
+    TaskResult:
+      description: Keadaan tugas terkini
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Task' }
+    TaskList:
+      description: Daftar tugas
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/TaskSummary' } }
+              page: { $ref: '#/components/schemas/Page' }
+    CommentResult:
+      description: Komentar tersimpan
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Comment' }
+    CommentList:
+      description: Daftar komentar
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+              page: { $ref: '#/components/schemas/Page' }
+    LinkList:
+      description: Daftar link
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/TaskLink' } }
+    ActivityList:
+      description: Aktivitas tim
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/Activity' } }
+              page: { $ref: '#/components/schemas/Page' }
+    TaskHistory:
+      description: Riwayat tugas
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/TaskHistoryEntry' } }
+              page: { $ref: '#/components/schemas/Page' }
+    DashboardResult:
+      description: Ringkasan pekerjaan
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [counts, activities]
+                properties:
+                  counts:
+                    type: object
+                    description: Overdue dapat tumpang tindih dengan status lain.
+                    required: [todo, in_progress, done, overdue]
+                    properties:
+                      todo: { type: integer }
+                      in_progress: { type: integer }
+                      done: { type: integer }
+                      overdue: { type: integer }
+                  activities: { type: array, items: { $ref: '#/components/schemas/Activity' } }
     Session:
       description: Sesi aktif
       content:

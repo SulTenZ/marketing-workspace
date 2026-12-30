@@ -9,6 +9,7 @@ import (
 
 	"unggulmart/marketing-workspace/apps/api/internal/auth"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
+	"unggulmart/marketing-workspace/apps/api/internal/tasks"
 	"unggulmart/marketing-workspace/apps/api/internal/users"
 )
 
@@ -52,6 +53,7 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 	router.Group(func(r chi.Router) {
 		r.Use(sessions.RequireSession, auth.RequireOwnPassword)
 		r.Get(base+"/users", accounts.HandleList)
+		tasks.NewService(pool, []byte(cfg.IdempotencySecret)).Mount(r, base)
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireSupervisor)
 			r.Get(base+"/admin/users", accounts.HandleAdminList)

@@ -3,7 +3,9 @@ const REQUEST_HEADERS = [
 	'content-type',
 	'cookie',
 	'idempotency-key',
+	'if-match',
 	'origin',
+	'x-admin-override-reason',
 	'x-csrf-token'
 ];
 const RESPONSE_HEADERS = [

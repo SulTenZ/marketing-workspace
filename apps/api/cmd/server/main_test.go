@@ -49,7 +49,7 @@ func TestLocalServerUsesSharedRouterAndBoundedIO(t *testing.T) {
 		t.Fatal("local server lost HTTP/context limits")
 	}
 	w := httptest.NewRecorder()
-	server.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/tasks/synthetic", nil))
+	server.Handler.ServeHTTP(w, httptest.NewRequest("GET", "/api/v1/synthetic/nested", nil))
 	if w.Code != 404 || !strings.Contains(w.Body.String(), `"code":"NOT_FOUND"`) {
 		t.Fatal("router not reused")
 	}

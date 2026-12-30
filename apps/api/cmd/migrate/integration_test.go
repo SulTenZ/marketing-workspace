@@ -36,15 +36,15 @@ func sqlState(err error) string {
 func TestMigrateEmptyDatabaseAndRerun(t *testing.T) {
 	target, conn := testutil.NewDatabase(t)
 	out, err := up(t.Context(), target, migrations)
-	if err != nil || !strings.Contains(out, "OK 00001_foundation.sql") {
+	if err != nil || !strings.Contains(out, "OK 00001_foundation.sql") || !strings.Contains(out, "OK 00002_tasks.sql") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	tables := testutil.Scalar(t, conn, `SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'`)
-	if tables != "audit_logs,auth_rate_limits,goose_db_version,sessions,users,workspace_settings" {
+	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_links,tasks,users,workspace_settings" {
 		t.Fatal(tables)
 	}
-	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'audit_logs' AND column_name = 'event_id'`) != "0" {
-		t.Fatal("audit_logs.event_id baru boleh ada pada M4")
+	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('event_id', 'review_id', 'reminder_id')`) != "0" {
+		t.Fatal("referensi event/review/reminder baru boleh ada mulai M3")
 	}
 	testutil.Exec(t, conn, `UPDATE workspace_settings SET default_reminder_time = '10:30'`)
 	if out, err = up(t.Context(), target, migrations); err != nil || !strings.Contains(out, "Selesai: 0 migration") {
@@ -96,7 +96,7 @@ func TestLockBlocksConcurrentRunners(t *testing.T) {
 		if got.err != nil {
 			t.Fatal(got.err)
 		}
-		if strings.Contains(got.out, "Selesai: 1 migration") {
+		if strings.Contains(got.out, "Selesai: 2 migration") {
 			applied++
 		}
 	}
@@ -187,6 +187,55 @@ func TestSchemaConstraints(t *testing.T) {
 	testutil.Exec(t, conn, strings.NewReplacer(userB, opKey, "'b'", "'c'").Replace(user("b", "NULL", "B", "staff")))
 }
 
+// Database M1 yang sudah berisi data harus naik ke M2 tanpa kehilangan apa pun.
+func TestUpgradeFromFoundation(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	dir := t.TempDir()
+	foundation, err := os.ReadFile(filepath.Join(migrations, "00001_foundation.sql"))
+	if err == nil {
+		err = os.WriteFile(filepath.Join(dir, "00001_foundation.sql"), foundation, 0o600)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := up(t.Context(), target, dir); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	out, err := up(t.Context(), target, migrations)
+	if err != nil || strings.Contains(out, "OK 00001") || !strings.Contains(out, "OK 00002_tasks.sql") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES (gen_random_uuid(), 'Uji', $1, $1)`, userA)
+}
+
+func TestTaskConstraints(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	if _, err := up(t.Context(), target, migrations); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES ($1, 'Uji', $2, $2)`, opKey, userA)
+	insert := `INSERT INTO tasks (id, title, creator_id, assignee_id, status, completed_at, completed_by, completion_method) VALUES (gen_random_uuid(), 'Uji', '` + userA + `', '` + userA + `', `
+	for name, query := range map[string]string{
+		"done tanpa metadata":         `UPDATE tasks SET status = 'done'`,
+		"done sebagian":               insert + `'done', now(), NULL, 'direct')`,
+		"metadata pada todo":          insert + `'todo', now(), '` + userA + `', 'direct')`,
+		"status liar":                 `UPDATE tasks SET status = 'overdue'`,
+		"dua tenggat":                 `UPDATE tasks SET due_date = '2026-01-01', due_at = now()`,
+		"judul kosong":                `UPDATE tasks SET title = ' '`,
+		"reviewer sama dengan PIC":    `UPDATE tasks SET reviewer_id = assignee_id`,
+		"review wajib tanpa reviewer": `UPDATE tasks SET requires_review = true`,
+		"arsip tanpa pelaku":          `UPDATE tasks SET archived_at = now()`,
+		"link berbahaya":              `INSERT INTO task_links (id, task_id, label, url, added_by) VALUES (gen_random_uuid(), '` + opKey + `', 'x', 'javascript:alert(1)', '` + userA + `')`,
+	} {
+		if _, err := conn.Exec(query); sqlState(err) != "23514" {
+			t.Errorf("%s: got %v, want 23514", name, err)
+		}
+	}
+	testutil.Exec(t, conn, insert+`'done', now(), '`+userA+`', 'direct')`)
+}
+
 func TestRuntimeRoleThroughPool(t *testing.T) {
 	target, conn := testutil.NewDatabase(t)
 	if _, err := up(t.Context(), target, migrations); err != nil {
@@ -205,6 +254,7 @@ func TestRuntimeRoleThroughPool(t *testing.T) {
 		audit,
 		`UPDATE workspace_settings SET version = version + 1, updated_by = $1`,
 		`DELETE FROM sessions WHERE user_id = $1`,
+		`INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES (gen_random_uuid(), 'Uji', $1, $1)`,
 	} {
 		if _, err := pool.Exec(t.Context(), allowed, userA); err != nil {
 			t.Errorf("%s: %v", allowed, err)
@@ -217,7 +267,9 @@ func TestRuntimeRoleThroughPool(t *testing.T) {
 		`UPDATE audit_logs SET action = 'palsu'`, `DELETE FROM audit_logs`, `TRUNCATE audit_logs`,
 		`DELETE FROM users`, `DELETE FROM workspace_settings`, `INSERT INTO workspace_settings DEFAULT VALUES`,
 		`CREATE TABLE liar (id int)`, `DROP TABLE audit_logs`, `SELECT * FROM goose_db_version`,
-		`ALTER TABLE audit_logs DISABLE TRIGGER ALL`,
+		`ALTER TABLE audit_logs DISABLE TRIGGER ALL`, `DELETE FROM tasks`,
+		`UPDATE task_activity_logs SET action = 'palsu'`, `DELETE FROM task_activity_logs`,
+		`UPDATE task_comments SET body = 'palsu'`, `DELETE FROM task_comments`,
 	} {
 		if _, err := pool.Exec(t.Context(), denied); sqlState(err) != "42501" {
 			t.Errorf("%s: got %v, want 42501", denied, err)

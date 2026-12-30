@@ -193,6 +193,304 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hitungan tugas dan 20 aktivitas tim terbaru */
+        get: operations["getDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aktivitas tim, terbaru lebih dulu
+         * @description Tanpa alasan dan data perubahan; keduanya ada pada riwayat tugas.
+         */
+        get: operations["listActivities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar tugas, terbaru dibuat lebih dulu */
+        get: operations["listTasks"];
+        put?: never;
+        /**
+         * Buat tugas
+         * @description PIC default adalah pembuat. PIC lain menerima satu notifikasi inbox.
+         */
+        post: operations["createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail tugas */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah isi tugas (pembuat, PIC, atau Supervisor dengan alasan)
+         * @description Hanya field yang dikirim yang berubah. Ditolak saat Review, Done, atau diarsipkan.
+         */
+        patch: operations["updateTask"];
+        trace?: never;
+    };
+    "/tasks/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mulai mengerjakan (PIC) */
+        post: operations["startTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/return-to-todo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Kembalikan ke Belum Dimulai (PIC) */
+        post: operations["returnTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tandai selesai tanpa review (PIC)
+         * @description 409 CHECKLIST_INCOMPLETE memuat item yang belum selesai pada fields.
+         */
+        post: operations["completeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Arsipkan tugas
+         * @description Alasan juga dicatat sebagai alasan override bila aktor adalah Supervisor di luar tugas.
+         */
+        post: operations["archiveTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pulihkan dari arsip
+         * @description Alasan juga dicatat sebagai alasan override bila aktor adalah Supervisor di luar tugas.
+         */
+        post: operations["restoreTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat tugas, terbaru lebih dulu */
+        get: operations["listTaskActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Komentar, terbaru lebih dulu */
+        get: operations["listComments"];
+        put?: never;
+        /**
+         * Tambah komentar (semua pengguna aktif)
+         * @description Append-only dan tidak menaikkan versi tugas.
+         */
+        post: operations["addComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tambah item checklist */
+        post: operations["addChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/checklist/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Urutkan ulang checklist */
+        put: operations["reorderChecklist"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/checklist/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus item checklist */
+        delete: operations["deleteChecklistItem"];
+        options?: never;
+        head?: never;
+        /** Ubah atau centang item */
+        patch: operations["updateChecklistItem"];
+        trace?: never;
+    };
+    "/tasks/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Link hasil pekerjaan */
+        get: operations["listLinks"];
+        put?: never;
+        /** Tambah link hasil pekerjaan */
+        post: operations["addLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/links/{link_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Hapus link */
+        delete: operations["deleteLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -329,6 +627,170 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        /** @enum {string} */
+        TaskStatus: "todo" | "in_progress" | "review" | "done";
+        /** @enum {string} */
+        Priority: "low" | "medium" | "high";
+        /** @enum {string} */
+        TaskAction: "edit" | "comment" | "start" | "return_to_todo" | "complete" | "archive" | "restore";
+        /** @description Wajib bagi Supervisor di luar pembuat dan PIC; diabaikan untuk pengguna lain. */
+        OverrideReason: string;
+        TaskSummary: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int64
+             * @description Ditampilkan sebagai TASK-n
+             */
+            number: number;
+            title: string;
+            status: components["schemas"]["TaskStatus"];
+            priority: components["schemas"]["Priority"];
+            creator: components["schemas"]["UserSummary"];
+            assignee: components["schemas"]["UserSummary"];
+            reviewer: components["schemas"]["UserSummary"] | null;
+            requires_review: boolean;
+            /** Format: date */
+            due_date: string | null;
+            /** Format: date-time */
+            due_at: string | null;
+            is_overdue: boolean;
+            checklist: {
+                done: number;
+                total: number;
+            };
+            /** Format: date-time */
+            completed_at: string | null;
+            completed_by: components["schemas"]["UserSummary"] | null;
+            /** @enum {string|null} */
+            completion_method: "direct" | "review-approved" | null;
+            /** Format: date-time */
+            archived_at: string | null;
+            version: components["schemas"]["Version"];
+            content_revision: components["schemas"]["Version"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Untuk tampilan; izin dihitung ulang pada setiap mutasi. */
+            allowed_actions: components["schemas"]["TaskAction"][];
+            /** @description Pembaca adalah Supervisor di luar pembuat dan PIC. */
+            needs_override_reason: boolean;
+        };
+        ChecklistItem: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            is_checked: boolean;
+        };
+        TaskLink: {
+            /** Format: uuid */
+            id: string;
+            label: string;
+            url: string;
+        };
+        Task: components["schemas"]["TaskSummary"] & {
+            /** @description Teks biasa */
+            description: string;
+            checklist_items: components["schemas"]["ChecklistItem"][];
+            links: components["schemas"]["TaskLink"][];
+        };
+        Comment: {
+            /** Format: uuid */
+            id: string;
+            author: components["schemas"]["UserSummary"];
+            body: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        Activity: {
+            /** Format: uuid */
+            id: string;
+            task: {
+                /** Format: uuid */
+                id: string;
+                /** Format: int64 */
+                number: number;
+                title: string;
+            };
+            actor: components["schemas"]["UserSummary"];
+            /** @example task.start */
+            action: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        TaskHistoryEntry: components["schemas"]["Activity"] & {
+            reason: string | null;
+            before_data: {
+                [key: string]: unknown;
+            } | null;
+            after_data: {
+                [key: string]: unknown;
+            } | null;
+        };
+        TaskCreate: {
+            title: string;
+            description?: string;
+            /** Format: uuid */
+            assignee_id?: string;
+            priority?: components["schemas"]["Priority"];
+            /** Format: date */
+            due_date?: string | null;
+            /**
+             * Format: date-time
+             * @description Tidak boleh bersama due_date.
+             */
+            due_at?: string | null;
+        };
+        TaskUpdate: {
+            expected_version: components["schemas"]["Version"];
+            title?: string;
+            description?: string;
+            /** Format: uuid */
+            assignee_id?: string;
+            priority?: components["schemas"]["Priority"];
+            /** Format: date */
+            due_date?: string | null;
+            /**
+             * Format: date-time
+             * @description Tidak boleh bersama due_date.
+             */
+            due_at?: string | null;
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
+        VersionOnly: {
+            expected_version: components["schemas"]["Version"];
+        };
+        VersionAndReason: {
+            expected_version: components["schemas"]["Version"];
+            reason: string;
+        };
+        CommentCreate: {
+            body: string;
+        };
+        ChecklistCreate: {
+            label: string;
+            expected_version: components["schemas"]["Version"];
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
+        ChecklistUpdate: {
+            label?: string;
+            is_checked?: boolean;
+            expected_version: components["schemas"]["Version"];
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
+        ChecklistOrder: {
+            /** @description Semua item tepat satu kali. */
+            ordered_ids: string[];
+            expected_version: components["schemas"]["Version"];
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
+        LinkCreate: {
+            label: string;
+            url: string;
+            expected_version: components["schemas"]["Version"];
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
         Page: {
             next_cursor: string | null;
             has_more: boolean;
@@ -349,6 +811,107 @@ export interface components {
         };
     };
     responses: {
+        /** @description Keadaan tugas terkini */
+        TaskResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Task"];
+                };
+            };
+        };
+        /** @description Daftar tugas */
+        TaskList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["TaskSummary"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Komentar tersimpan */
+        CommentResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Comment"];
+                };
+            };
+        };
+        /** @description Daftar komentar */
+        CommentList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Comment"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Daftar link */
+        LinkList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["TaskLink"][];
+                };
+            };
+        };
+        /** @description Aktivitas tim */
+        ActivityList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Activity"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Riwayat tugas */
+        TaskHistory: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["TaskHistoryEntry"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Ringkasan pekerjaan */
+        DashboardResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: {
+                        /** @description Overdue dapat tumpang tindih dengan status lain. */
+                        counts: {
+                            todo: number;
+                            in_progress: number;
+                            done: number;
+                            overdue: number;
+                        };
+                        activities: components["schemas"]["Activity"][];
+                    };
+                };
+            };
+        };
         /** @description Sesi aktif */
         Session: {
             headers: {
@@ -488,6 +1051,13 @@ export interface components {
     };
     parameters: {
         UserId: string;
+        TaskId: string;
+        ItemId: string;
+        LinkId: string;
+        /** @description Versi tugas saat ini dalam tanda kutip. */
+        IfMatch: string;
+        /** @description Wajib bagi Supervisor di luar pembuat dan PIC. UTF-8 percent-encoded. */
+        OverrideReason: string;
         /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
         IdempotencyKey: string;
         /** @description Tanpa filter, akun aktif dan nonaktif dikembalikan. */
@@ -928,6 +1498,576 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    getDashboard: {
+        parameters: {
+            query?: {
+                scope?: "mine" | "team";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["DashboardResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listActivities: {
+        parameters: {
+            query?: {
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ActivityList"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listTasks: {
+        parameters: {
+            query?: {
+                /** @description Diabaikan bila assignee_id dikirim. */
+                scope?: "mine" | "team";
+                status?: components["schemas"]["TaskStatus"];
+                priority?: components["schemas"]["Priority"];
+                assignee_id?: string;
+                overdue?: boolean;
+                /** @description true hanya menampilkan arsip. */
+                archived?: boolean;
+                /** @description Dicari pada judul dan deskripsi. */
+                q?: string;
+                /** @description Tanggal tenggat awal WITA, inklusif */
+                due_from?: string;
+                /** @description Tanggal tenggat akhir WITA, inklusif */
+                due_to?: string;
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskList"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    createTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskResult"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    updateTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    startTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    returnTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    completeTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    archiveTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    restoreTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listTaskActivity: {
+        parameters: {
+            query?: {
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskHistory"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: {
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CommentList"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    addComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CommentResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    addChecklistItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    reorderChecklist: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistOrder"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    deleteChecklistItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versi tugas saat ini dalam tanda kutip. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Wajib bagi Supervisor di luar pembuat dan PIC. UTF-8 percent-encoded. */
+                "X-Admin-Override-Reason"?: components["parameters"]["OverrideReason"];
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    updateChecklistItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                item_id: components["parameters"]["ItemId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistUpdate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["LinkList"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    addLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    deleteLink: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Versi tugas saat ini dalam tanda kutip. */
+                "If-Match": components["parameters"]["IfMatch"];
+                /** @description Wajib bagi Supervisor di luar pembuat dan PIC. UTF-8 percent-encoded. */
+                "X-Admin-Override-Reason"?: components["parameters"]["OverrideReason"];
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                link_id: components["parameters"]["LinkId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["ServerError"];
         };
     };

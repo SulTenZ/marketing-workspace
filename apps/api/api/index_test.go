@@ -21,7 +21,7 @@ func TestExportedHandlerUsesSharedHTTPBoundary(t *testing.T) {
 	} {
 		t.Setenv(key, value)
 	}
-	for _, path := range []string{"/", "/api/v1/tasks/synthetic?filter=synthetic"} {
+	for _, path := range []string{"/", "/api/v1/synthetic/nested?filter=synthetic"} {
 		w := httptest.NewRecorder()
 		Handler(w, httptest.NewRequest("GET", path, nil))
 		var body httpx.ErrorEnvelope
@@ -31,7 +31,7 @@ func TestExportedHandlerUsesSharedHTTPBoundary(t *testing.T) {
 		}
 	}
 	w := httptest.NewRecorder()
-	Handler(w, httptest.NewRequest("POST", "/api/v1/tasks/synthetic", nil))
+	Handler(w, httptest.NewRequest("POST", "/api/v1/synthetic/nested", nil))
 	if w.Code != 403 {
 		t.Fatalf("adapter bypassed Origin guard: %d", w.Code)
 	}

@@ -36,6 +36,13 @@ const (
 	IdempotencyConflict    ErrorCode = "IDEMPOTENCY_CONFLICT"
 	IdentifierTaken        ErrorCode = "IDENTIFIER_TAKEN"
 	LastSupervisor         ErrorCode = "LAST_SUPERVISOR"
+
+	ActiveResponsibilities ErrorCode = "ACTIVE_RESPONSIBILITIES"
+	InvalidTransition      ErrorCode = "INVALID_TRANSITION"
+	ReopenRequired         ErrorCode = "REOPEN_REQUIRED"
+	TaskArchived           ErrorCode = "TASK_ARCHIVED"
+	ChecklistIncomplete    ErrorCode = "CHECKLIST_INCOMPLETE"
+	AssigneeInactive       ErrorCode = "ASSIGNEE_INACTIVE"
 )
 
 // Error membuat kode katalog dapat dikembalikan langsung oleh service.
@@ -105,6 +112,18 @@ func errorInfo(code ErrorCode) (ErrorCode, int, string) {
 		return code, http.StatusConflict, "Username atau email sudah dipakai."
 	case LastSupervisor:
 		return code, http.StatusConflict, "Harus ada minimal satu Supervisor aktif."
+	case ActiveResponsibilities:
+		return code, http.StatusConflict, "Akun masih memegang tanggung jawab yang belum selesai."
+	case InvalidTransition:
+		return code, http.StatusConflict, "Aksi ini tidak dapat dilakukan pada status tugas sekarang."
+	case ReopenRequired:
+		return code, http.StatusConflict, "Tugas sudah selesai. Buka kembali sebelum mengubahnya."
+	case TaskArchived:
+		return code, http.StatusConflict, "Tugas sudah diarsipkan. Pulihkan sebelum mengubahnya."
+	case ChecklistIncomplete:
+		return code, http.StatusConflict, "Selesaikan semua item checklist terlebih dahulu."
+	case AssigneeInactive:
+		return code, http.StatusConflict, "Akun penanggung jawab tugas ini sudah nonaktif. Aktifkan akunnya sebelum memulihkan tugas."
 	case RateLimited:
 		return code, http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi nanti."
 	case RequestTimeout:
