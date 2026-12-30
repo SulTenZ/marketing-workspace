@@ -23,21 +23,21 @@ Kode berada di apps/web dan apps/api. SQL migration direncanakan di db/migration
 
 | Tool / library | Versi |
 |---|---|
-| Node.js LTS | 24.22.2 |
+| Node.js LTS | 24.24.0 |
 | pnpm | 11.10.0 |
-| Go | 1.27.3 |
-| SvelteKit / Svelte | 3.1.0 / 5.57.3 |
-| TypeScript / Vite | 6.0.3 / 8.3.5 |
+| Go | 1.27.5 |
+| SvelteKit / Svelte | 3.1.1 / 5.57.3 |
+| TypeScript / Vite | 6.0.3 / 8.3.8 |
 | Tailwind CSS / shadcn-svelte | 4.3.3 / 1.7.1 |
 | Chi | 5.5.0 |
 
-Node dipilih setelah memeriksa [rilis keamanan resmi 21 Oktober 2026](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases), yang menyediakan perbaikan pada lini 24 mulai 24.22.1. Proyek memakai patch berikutnya, 24.22.2. Pin ini berlaku saat verifikasi, bukan jaminan bebas kerentanan baru; tinjau advisory kembali sebelum preview/production. Node 24.14.0 ditolak oleh pemeriksaan tooling.
+Node 24.24.0 memuat perbaikan [rilis keamanan resmi Desember 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) untuk lini 24. Pin ini berlaku saat verifikasi 30 Desember 2026, bukan jaminan bebas kerentanan baru; tinjau advisory kembali sebelum preview/production. Runtime di luar pin ditolak oleh pemeriksaan tooling.
 
 Pin runtime ada di .nvmrc, .node-version, .go-version dan engines package.json. Dependency frontend memakai versi exact dan pnpm-lock.yaml; Go memakai go.mod/go.sum. Gunakan pnpm, bukan lockfile dari package manager lain.
 
 ## Menjalankan lokal
 
-Pasang Node 24.22.2 melalui version manager pilihan (misalnya `nvm install` lalu `nvm use` dari root), pnpm 11.10.0, serta Go 1.27.3 dari [distribusi resmi Go](https://go.dev/dl/). Pada mesin sesi implementasi, Node dan Go juga sudah diekstrak ke .tools/ dari archive resmi dengan checksum SHA-256 terverifikasi. Folder ini diabaikan Git dan tidak ikut clone.
+Pasang Node 24.24.0 melalui version manager pilihan (misalnya `nvm install` lalu `nvm use` dari root), pnpm 11.10.0, serta Go 1.27.5 dari [distribusi resmi Go](https://go.dev/dl/). Pada mesin sesi implementasi, Node dan Go juga sudah diekstrak ke .tools/ dari archive resmi dengan checksum SHA-256 terverifikasi. Folder ini diabaikan Git dan tidak ikut clone.
 
 Untuk menggunakan toolchain lokal yang tersedia pada mesin ini, jalankan dari root pada setiap terminal:
 
@@ -119,6 +119,6 @@ Unit test bisnis dan frontend belum ada: Vitest masih mengizinkan nol test file.
 
 Visual halaman fondasi diperiksa pada Chrome desktop. Sesi browser otomatis mencatat warning hydration pada favicon yang berubah menjadi SVG dengan atribut `data-codex-favicon-badge`; markup tersebut tidak berasal dari source proyek. Pemeriksaan ini bukan klaim runtime browser tanpa warning atau uji mobile; verifikasi kembali tanpa modifikasi favicon dari tooling saat menguji UI/auth berikutnya.
 
-Audit M1-01 pada 29 Oktober 2026 tidak menemukan high/critical, tetapi melaporkan satu advisory low pada deepmerge 4.3.1, dependency build transitif plugin Svelte. Metadata audit saat itu menyebut ≥4.3.2; [advisory GitHub yang diperiksa](https://github.com/advisories/GHSA-gcqx-w48m-w2h4) mencantumkan belum ada patched version. Jangan menganggap 4.3.2 sudah tersedia atau terbukti memperbaiki temuan. BUG-001 tetap terbuka; tidak ada dependency, lockfile, atau pin runtime yang diubah pada M1-02, dan tidak ada klaim audit ulang dependency pada task ini.
+`pnpm audit` pada 30 Desember 2026 tidak menemukan advisory setelah pembaruan dependency di [ADR-003](architecture-decisions.md). BUG-001 ditutup karena advisory `deepmerge` ditarik resmi. `pnpm-workspace.yaml` memuat satu override: `tar` 8 untuk `@mapbox/node-pre-gyp`; hapus setelah paket itu memakai `tar` >=8. Ulangi audit sebelum preview/production.
 
 M1-03 belum dimulai. Tidak ada database/migration/session atau endpoint domain yang ditambahkan. Build dan test adapter lokal bukan bukti deployment Vercel, proxy cookie, atau kesiapan production; gate itu tetap terbuka di TODO. Tidak ada perubahan konfigurasi global mesin, commit, push atau deploy pada pengerjaan M1-02.

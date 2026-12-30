@@ -1,6 +1,6 @@
 # TODO — Unggulmart Marketing Workspace
 
-Diperbarui: 29 Oktober 2026 (WITA) · Lokasi: `TODO.md` di root repository.
+Diperbarui: 30 Desember 2026 (WITA) · Lokasi: `TODO.md` di root repository.
 
 Pelacak pekerjaan lokal untuk [PRD](PRD.md), [panduan agent](AGENTS.md), dan [architecture](ARCHITECTURE.md). Seluruh dokumen Markdown proyek berada di root; tautan menggunakan lokasi aktual. Tracker mencatat progres; tidak mengubah requirement atau menggantikan acceptance criteria sumber.
 
@@ -45,7 +45,7 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M1-03 | Belum dimulai; menunggu instruksi untuk migration runner/database dasar | — | M1-02 selesai lokal; BUG-001 tetap terbuka dan terpisah |
+| M1-03 | Belum dimulai; menunggu instruksi untuk migration runner/database dasar | — | M1-02 selesai lokal; dependency dan runtime diperbarui 2026-12-30 (ADR-003) |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -212,7 +212,7 @@ Tidak ada bug implementasi atau blocker yang telah diverifikasi pada baseline. P
 | DEC-008 | TODO | Produk | OQ-04: creator boleh mematikan Requires Review dengan alasan/history | M3-05, M3-GATE | — | Default ya; PIC non-creator tidak boleh. Konfirmasi sebelum UAT M3. |
 | DEC-009 | TODO | Produk | OQ-05: checklist wajib selesai sebelum complete/submit, link tidak wajib | M2-05, M2-08, M2-GATE | — | Default semua checklist checked; konfirmasi sebelum UAT M2. |
 | DEC-010 | TODO | Produk | OQ-10: seluruh pengguna aktif boleh komentar, append-only | M2-04, M2-08, M2-GATE | — | Konfirmasi sebelum UAT M2; tidak memberi izin edit/hapus komentar. |
-| BUG-001 | TODO | Keamanan dependency | Expected: dependency build tanpa advisory deepmerge; actual: plugin Svelte membawa deepmerge 4.3.1, advisory low GHSA-gcqx-w48m-w2h4 (prototype poisoning). Reproduksi: pnpm audit --json; jalur melalui @sveltejs/vite-plugin-svelte 7.3.1. | M1-09, M7-02 | Codex | Pemeriksaan M1-01: registry latest 4.3.1; metadata audit menyebut rentang aman ≥4.3.2, tetapi advisory resmi menyatakan patched versions None. Tidak ada patch yang diasumsikan tersedia; audit tidak diulang pada M1-02. Update transitif saat patch tersedia dan ulang audit/check/build. Tidak ada high/critical; tidak mengubah dependency sendiri atau menyembunyikan temuan. Tidak menghalangi acceptance scaffold lokal M1-01. |
+| BUG-001 | DONE | Keamanan dependency | Expected: dependency build tanpa advisory deepmerge; actual: plugin Svelte membawa deepmerge 4.3.1, advisory low GHSA-gcqx-w48m-w2h4 (prototype poisoning). Reproduksi: pnpm audit --json; jalur melalui @sveltejs/vite-plugin-svelte 7.3.1. | M1-09, M7-02 | Codex | Ditutup 2026-12-30: GitHub menarik advisory GHSA-gcqx-w48m-w2h4 pada 2026-11-16 (withdrawn) dan `pnpm audit` tidak lagi melaporkannya. deepmerge 4.3.1 tidak diubah. |
 
 Issue baru memakai ID stabil `BUG-002`, `BLK-001`, atau `DEC-011` berikutnya; jangan daur ulang ID. Tautkan task terdampak. Bug menulis expected/actual, langkah reproduksi, dampak dan bukti. Blocker menulis penyebab/aksi pembuka/owner; keputusan menulis alternatif dan hasil di ADR. Status menggunakan vocabulary tracker yang sama; VERIFY untuk fix/keputusan yang belum dibuktikan. Jangan menyimpan credential, data produksi, atau screenshot sensitif dalam tracker.
 
@@ -226,5 +226,6 @@ Jika task dipecah, pertahankan ID induk dan gunakan suffix `M2-03a`/`M2-03b`, de
 | 2026-10-29 | DOCS | Codex menyelaraskan tujuh dokumen: seluruh Markdown/rujukan di root sesuai permintaan pengguna; guard PIC M2/review M3/event M4, staging migration/FK/completion CHECK, pengecualian version komentar, dan pemetaan seluruh OQ ke DEC-002–DEC-010. | PASS pemeriksaan Python inline: 10 tautan lokal, tabel/fence/whitespace, 53 task/7 gate/dependensi dan 10 OQ terpetakan. PASS validasi YAML/frontmatter SKILL via Ruby/Psych; validator quick_validate.py tidak dapat berjalan karena PyYAML tidak tersedia. Implementasi tetap 0/53, seluruh gate dan keputusan produk tetap TODO; berikutnya M1-01. |
 | 2026-10-29 | M1-01 | Codex menyelesaikan monorepo/tooling lokal: TODO → IN_PROGRESS → DONE. Node awal 24.14.0 diganti untuk eksekusi proyek dengan toolchain lokal 24.22.2 setelah verifikasi advisory resmi; Go 1.27.3 disiapkan lokal. | PASS quality/frozen install/smoke/Chrome desktop; unit bisnis belum ada. BUG-001 mencatat satu advisory low build. Progres 1/53 (1,9%); M1 1/11 (9,1%); 0/7 gate. M1-02 belum dimulai; tidak commit/push/deploy. |
 | 2026-10-29 | M1-02 | Codex menyelesaikan boundary HTTP lokal: TODO → IN_PROGRESS → DONE; config fail-closed, router bersama, errors/request ID, timeout/cancellation dan log aman. | PASS quality, checks/build backend akhir, race dan smoke; README/env/ADR-002 diperbarui. Progres 2/53 (3,8%); M1 2/11 (18,2%); 0/7 gate. BUG-001 terbuka; M1-03 belum dimulai. Tidak commit/push/deploy/akses DB. |
+| 2026-12-30 | BUG-001 / deps | Claude Code memperbarui patch keamanan: Node 24.24.0, Go 1.27.5, SvelteKit 3.1.1, Vite 8.3.8, adapter Vercel 7.0.5, ESLint 10.17.0, typescript-eslint 8.79.0, transitif terkait, dan override tar 8.2.3 (ADR-003). BUG-001 ditutup. | Audit sebelum: 2 critical, 26 high, 18 moderate, 4 low; sesudah: 0. PASS tooling, Svelte/TypeScript, lint, build web/API, Go test + race, smoke lokal. Deployment Vercel belum diuji. Progres tetap 2/53; berikutnya M1-03. |
 
 Tambahkan satu baris ringkas per perubahan bermakna; status terkini tetap di tabel task. Log tidak menggantikan bukti. Saat bug membuka kembali pekerjaan DONE, ubah task terdampak ke TODO/IN_PROGRESS/BLOCKED sesuai kondisi, tautkan BUG, hitung ulang ringkasan, dan buka kembali gate bila acceptance milestone tidak lagi terpenuhi. Gate yang dibuka kembali menahan milestone lanjutan sampai dampaknya dinilai.

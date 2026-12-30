@@ -3,3 +3,8 @@ packages:
 
 saveExact: true
 strictPeerDependencies: true
+
+# node-pre-gyp masih meminta tar ^7; perbaikan advisory high baru ada di tar 8.
+# Hapus override ini setelah node-pre-gyp memakai tar >=8. Lihat ADR-003.
+overrides:
+  '@mapbox/node-pre-gyp>tar': 8.2.3

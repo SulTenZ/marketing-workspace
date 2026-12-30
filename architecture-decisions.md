@@ -48,3 +48,20 @@ Request JSON dibatasi 256 KiB dan UTF-8 valid; unknown fields, extra JSON value 
 Redaksi log dilakukan dengan allowlist metadata, bukan regex yang mencoba menebak secret. URL/path/query, IP, headers, body, error text dan panic value tidak masuk log. Kode HTTP generik, request ID, status dan latency tersedia; panic/config event memakai kode tetap. Raw transport diagnostics net/http lokal dibuang agar tidak membawa input/stack trace; lifecycle dan boundary tetap dicatat terstruktur. Tidak mengubah global slog/logger atau environment mesin.
 
 Test memakai env/header/body sintetis dan httptest, termasuk handler Vercel serta server lokal tanpa deployment. Header Cookie/Set-Cookie fixture yang bertahan di router bukan bukti proxy cookie end-to-end. Go race detector, checks repository dan smoke TCP lokal melengkapi bukti M1-02; M1-03, CI, cloud routing, proxy cookie, session, DB dan cron tetap di luar scope. BUG-001 tetap terbuka dan dependency/pin tidak diubah.
+
+## ADR-003 — Pembaruan patch keamanan toolchain dan dependency
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal; menggantikan versi pin pada ADR-001, bukan keputusan lainnya.
+
+Audit ulang menemukan 50 advisory (2 critical, 26 high, 18 moderate, 4 low), semuanya pada dependency development/build. Versi baru: Node 24.24.0, Go 1.27.5, SvelteKit 3.1.1, Vite 8.3.8, @sveltejs/adapter-vercel 7.0.5, ESLint 10.17.0, dan typescript-eslint 8.79.0. Dependency transitif cross-spawn, semver, postcss-selector-parser, dan @vercel/nft ikut naik dalam rentang yang diizinkan. SvelteKit dan Vite sengaja tetap di lini minor yang sama. Hasil `pnpm audit` setelahnya: tidak ada advisory.
+
+Satu override dipakai: `@mapbox/node-pre-gyp>tar` ke 8.2.3. node-pre-gyp 2.0.3 meminta tar ^7, sedangkan sebagian besar perbaikan hanya ada di tar 8. node-pre-gyp masuk melalui adapter Vercel → @vercel/nft dan memakai tar untuk memasang/mengemas binary native. Modulnya terbukti dapat dimuat dan build web lulus, tetapi ekstraksi binary native lewat tar 8 tidak diuji. Hapus override setelah node-pre-gyp memakai tar >=8.
+
+Archive resmi di .tools/ diverifikasi terhadap [SHASUMS Node](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) dan [metadata rilis Go](https://go.dev/dl/?mode=json):
+
+| Archive yang digunakan | SHA-256 |
+|---|---|
+| node-v24.24.0-darwin-arm64.tar.gz | a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14 |
+| go1.27.5.darwin-arm64.tar.gz | fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 |
+
+Dukungan Node/Go versi ini di Vercel belum dibuktikan dan tetap menjadi bagian M1-10.
