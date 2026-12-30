@@ -6,16 +6,20 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
 )
 
 type requestIDKey struct{}
+type causeKey struct{}
 type requestStopped struct{ code ErrorCode }
 
-func RequestID(r *http.Request) string {
-	value, _ := r.Context().Value(requestIDKey{}).(string)
+func RequestID(r *http.Request) string { return RequestIDFrom(r.Context()) }
+
+func RequestIDFrom(ctx context.Context) string {
+	value, _ := ctx.Value(requestIDKey{}).(string)
 	return value
 }
 
@@ -26,6 +30,14 @@ func RequestIDs(next http.Handler) http.Handler {
 		w.Header().Set("X-Request-ID", id)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestIDKey{}, id)))
 	})
+}
+
+// noteCause menitipkan penyebab teknis (bukan pesan error) untuk access log.
+// Atomic karena handler dapat berjalan di goroutine TimeoutHandler.
+func noteCause(ctx context.Context, cause string) {
+	if slot, ok := ctx.Value(causeKey{}).(*atomic.Value); ok {
+		slot.Store(cause)
+	}
 }
 
 func Headers(production bool) func(http.Handler) http.Handler {
@@ -65,7 +77,8 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			started := time.Now()
 			wrapped := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
-			next.ServeHTTP(wrapped, r)
+			var cause atomic.Value
+			next.ServeHTTP(wrapped, r.WithContext(context.WithValue(r.Context(), causeKey{}, &cause)))
 			status := wrapped.Status()
 			if status == 0 {
 				status = http.StatusOK
@@ -75,7 +88,8 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			if status >= 400 {
 				errorCode = "HTTP_" + strconv.Itoa(status)
 			}
-			if status >= 500 {
+			// Klien yang membatalkan request bukan kegagalan server.
+			if status >= 500 && r.Context().Err() == nil {
 				level = slog.LevelError
 			}
 			method := r.Method
@@ -86,9 +100,10 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			}
 			// Allowlist metadata. Jangan log URL/path/query, IP/forwarded headers,
 			// cookies, request/response body, credential, atau arbitrary errors.
+			detail, _ := cause.Load().(string)
 			logger.Log(r.Context(), level, "http_request",
 				"request_id", RequestID(r), "action", "http_request", "method", method,
-				"status", status, "error_code", errorCode, "latency_ms", time.Since(started).Milliseconds())
+				"status", status, "error_code", errorCode, "cause", detail, "latency_ms", time.Since(started).Milliseconds())
 		})
 	}
 }
@@ -134,11 +149,11 @@ func Deadline(timeout time.Duration) func(http.Handler) http.Handler {
 					panic(requestStopped{code: RequestCancelled})
 				}
 			})
-			http.TimeoutHandler(guarded, timeout, string(errorBody(r, RequestTimeout))).ServeHTTP(wrapped, r)
+			http.TimeoutHandler(guarded, timeout, string(errorBody(r, RequestTimeout, nil))).ServeHTTP(wrapped, r)
 			if wrapped.Status() == http.StatusServiceUnavailable && wrapped.BytesWritten() == 0 && r.Context().Err() != nil {
 				// TimeoutHandler sends an empty 503 for parent cancellation.
 				// Keep the same structured error contract without writing headers twice.
-				_, _ = wrapped.Write(errorBody(r, RequestCancelled))
+				_, _ = wrapped.Write(errorBody(r, RequestCancelled, nil))
 			}
 		})
 	}

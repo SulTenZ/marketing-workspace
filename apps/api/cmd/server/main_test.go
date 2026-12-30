@@ -26,13 +26,17 @@ func TestInvalidConfigStopsBeforeListening(t *testing.T) {
 }
 
 func TestLocalServerUsesSharedRouterAndBoundedIO(t *testing.T) {
-	values := map[string]string{"APP_ENV": "development", "APP_ORIGIN": "http://127.0.0.1:5173"}
+	values := map[string]string{
+		"APP_ENV": "development", "APP_ORIGIN": "http://127.0.0.1:5173",
+		"DATABASE_URL": "postgres://synthetic@127.0.0.1:1/none", "CSRF_SECRET": "synthetic-csrf-secret-0123456789abcdef",
+		"RATE_LIMIT_SECRET": "synthetic-rate-secret-0123456789abcdef", "IDEMPOTENCY_SECRET": "synthetic-idem-secret-0123456789abcdef",
+	}
 	lookup := func(key string) (string, bool) { value, ok := values[key]; return value, ok }
 	cfg, err := app.LoadConfig(lookup)
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := app.NewRouter(cfg, app.NewLogger(io.Discard, cfg.LogLevel))
+	handler, err := app.NewRouter(cfg, app.NewLogger(io.Discard, cfg.LogLevel), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -109,3 +109,17 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lok
 **Password awal dianggap sementara.** PRD mewajibkan penggantian temporary password tanpa menyebut password bootstrap secara khusus. Default yang dipakai: akun bootstrap juga `must_change_password=true`, karena operator CLI belum tentu pemilik akun. Pembatasan akses sampai password diganti ditegakkan backend pada M1-06.
 
 **Test database.** `pnpm test:db` menjalankan package satu per satu (`-p=1`) karena role `marketing_app` berlaku untuk seluruh server PostgreSQL, sehingga migration paralel dapat bertabrakan.
+
+## ADR-007 — Sesi, CSRF, dan rate limit M1-06
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lokal; perilaku melalui proxy Vercel dibuktikan pada M1-10.
+
+**Sesi.** Token acak 256 bit; database hanya menyimpan SHA-256. Cookie `__Host-um_session` dipakai di preview dan production, `um_session` hanya di development. Login ulang mencabut sesi browser yang sama; ganti password mencabut semua sesi akun. Login memeriksa ulang status akun dan hash di bawah lock sebelum membuat sesi, sehingga reset/deaktivasi bersamaan tidak menyisakan sesi baru.
+
+**CSRF.** Token adalah HMAC token sesi dengan `CSRF_SECRET`, sehingga `auth/me` aman dipanggil dari beberapa tab. Mengganti secret itu membuat semua sesi harus masuk ulang.
+
+**Rate limit.** Percobaan dihitung sebelum password diverifikasi agar percobaan paralel tidak melewati batas. Login: 5 per identifier dan 30 per IP; ganti password: 5 per akun; jendela dan cooldown 15 menit. Login sukses menghapus hitungan identifier. Batas per identifier memungkinkan orang luar menahan login akun yang username-nya diketahui selama 15 menit; ini konsekuensi baseline PRD.
+
+**IP klien.** `X-Real-IP` hanya dipercaya bila `VERCEL_ENV` tersedia. Di belakang proxy web, semua pengguna mungkin terlihat dari IP proxy; diputuskan setelah perilaku header terbukti pada M1-10.
+
+**Error.** Access log 5xx membawa `cause` berupa SQLSTATE atau jenis error, tanpa pesan. Request yang dibatalkan klien tidak lagi tercatat sebagai error server.

@@ -14,6 +14,8 @@ func TestExportedHandlerUsesSharedHTTPBoundary(t *testing.T) {
 		"APP_ENV": "development", "VERCEL_ENV": "development",
 		"APP_ORIGIN": "http://127.0.0.1:5173", "HTTP_ADDR": "127.0.0.1:8080",
 		"REQUEST_TIMEOUT": "1s", "LOG_LEVEL": "error", "PUSH_ENABLED": "false", "CRON_ENABLED": "false",
+		"DATABASE_URL": "postgres://synthetic@127.0.0.1:1/none", "CSRF_SECRET": "synthetic-csrf-secret-0123456789abcdef",
+		"RATE_LIMIT_SECRET": "synthetic-rate-secret-0123456789abcdef", "IDEMPOTENCY_SECRET": "synthetic-idem-secret-0123456789abcdef",
 	} {
 		t.Setenv(key, value)
 	}

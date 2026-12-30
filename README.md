@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-05 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-06 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, dan ganti password tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -15,7 +15,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 | [SKILL.md](SKILL.md) | Panduan workflow berulang untuk proyek ini |
 | [WORKFLOW.md](WORKFLOW.md) | Otonomi, izin, verifikasi, dan serah terima |
 
-Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1; handler-nya belum diimplementasikan.
+Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1; status handler ada di TODO.
 
 Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
@@ -69,12 +69,16 @@ Buka http://127.0.0.1:5173/. Pada terminal kedua, aktifkan toolchain yang sama, 
 ```sh
 export APP_ENV=development
 export APP_ORIGIN=http://127.0.0.1:5173
+export DATABASE_URL='postgres://APP_LOGIN:PASSWORD@127.0.0.1:5432/DB?sslmode=disable'
+export CSRF_SECRET="$(openssl rand -hex 32)"
+export RATE_LIMIT_SECRET="$(openssl rand -hex 32)"
+export IDEMPOTENCY_SECRET="$(openssl rand -hex 32)"
 export PUSH_ENABLED=false
 export CRON_ENABLED=false
 pnpm dev:api
 ```
 
-API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. API belum memiliki endpoint health/auth/domain dan belum mengakses database, sehingga tidak memerlukan credential. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
+API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Endpoint yang tersedia: `/healthz`, `/readyz`, dan `/api/v1/auth/*`; endpoint lain mengikuti TODO. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
 
 ## Konfigurasi HTTP M1-02
 
@@ -86,6 +90,9 @@ API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersed
 | APP_ORIGIN | Wajib: satu origin canonical, tanpa path, trailing slash, query, fragment, userinfo, wildcard, atau default port eksplisit. Development memakai localhost/IP loopback; preview/production memakai HTTPS non-loopback. |
 | VERCEL_ENV | Opsional untuk host portable/lokal; bila disediakan provider harus sama dengan APP_ENV. Nilai kosong ditolak. |
 | HTTP_ADDR | Opsional; default 127.0.0.1:8080, wajib IP loopback dan port 0–65535. Port 0 untuk port lokal otomatis. Hanya launcher lokal yang menggunakannya; adapter tidak membuat listener. |
+| DATABASE_URL | Wajib: koneksi pooled dengan login runtime. Non-lokal wajib TLS. |
+| CSRF_SECRET / RATE_LIMIT_SECRET / IDEMPOTENCY_SECRET | Wajib: minimal 32 karakter dan saling berbeda. Mengganti CSRF_SECRET membuat semua sesi harus masuk ulang. |
+| MONITORING_TOKEN | Opsional: bearer untuk `/readyz`, minimal 32 karakter. Tanpa nilai, `/readyz` selalu 401. |
 | REQUEST_TIMEOUT | Opsional; default 10s, rentang 1s–30s |
 | LOG_LEVEL | Opsional; default info; debug/info/warn/error |
 | PUSH_ENABLED / CRON_ENABLED | Belum diimplementasikan: tidak diisi atau false. true, kosong, dan nilai lain ditolak pada M1-02, termasuk production. |
@@ -96,7 +103,7 @@ Batas IO berasal dari konfigurasi server. Launcher memakai read-header timeout 5
 
 Timeout/cancellation menghasilkan JSON 503 REQUEST_TIMEOUT/REQUEST_CANCELLED. Response handler dibuffer oleh net/http.TimeoutHandler; partial success/panic atau late write tidak boleh mengganti error yang committed. Handler tetap wajib meneruskan context ke IO/SQL dan berhenti ketika dibatalkan. Goroutine request standar ini tidak dipakai sebagai worker sesudah response, tidak menyediakan streaming/Hijacker/Flusher, dan bukan scheduler/background job.
 
-Log JSON hanya memuat metadata yang diizinkan: waktu/level/message, request ID, action, method standar, status, error_code generik HTTP_XXX, latency, serta kode startup/panic tetap. Tidak mencatat URL/path/query, IP/forwarded headers, body, Cookie/Set-Cookie, Authorization/CSRF, arbitrary error atau panic value. Request ID dibuat server; header request ID dari klien diabaikan. Boundary tidak mempercayai forwarded headers dan tidak membuka CORS. Origin guard ini belum menggantikan session/CSRF/authorization yang dikerjakan di milestone auth.
+Log JSON hanya memuat metadata yang diizinkan: waktu/level/message, request ID, action, method standar, status, error_code generik HTTP_XXX, latency, serta kode startup/panic tetap. Error 5xx juga membawa `cause` berupa kode teknis seperti SQLSTATE, bukan pesan error. Tidak mencatat URL/path/query, IP/forwarded headers, body, Cookie/Set-Cookie, Authorization/CSRF, arbitrary error atau panic value. Request ID dibuat server; header request ID dari klien diabaikan. Boundary tidak mempercayai forwarded headers dan tidak membuka CORS. Origin guard ini belum menggantikan session/CSRF/authorization yang dikerjakan di milestone auth.
 
 Pemeriksaan APP_ENV/VERCEL_ENV dan bentuk origin tidak membuktikan pasangan web/API benar secara operasional. Go/Chi routing cloud, pairing preview, Cookie/Set-Cookie melalui proxy, serta batas durasi Vercel tetap harus dibuktikan pada M1-10. Batas timeout lokal belum dianggap verifikasi runtime cloud.
 

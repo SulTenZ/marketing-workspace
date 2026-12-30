@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -8,7 +9,9 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
+	"unggulmart/marketing-workspace/apps/api/internal/platform/db"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 )
 
@@ -25,8 +28,23 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 	r.handler.ServeHTTP(w, request)
 }
 
-// NewRouter belum memasang endpoint domain atau membuka database.
-func NewRouter(cfg Config, logger *slog.Logger) (*Router, error) {
+// Open membuat pool sekali per instance lalu router di atasnya. Koneksi pertama
+// dibuka saat query pertama, sehingga cold start tidak bergantung pada database.
+func Open(ctx context.Context, cfg Config, logger *slog.Logger) (*Router, func(), error) {
+	pool, err := db.OpenPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, nil, &ConfigError{Field: "DATABASE_URL"}
+	}
+	router, err := NewRouter(cfg, logger, pool)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return router, pool.Close, nil
+}
+
+// NewRouter memasang seluruh endpoint di atas pool yang dimiliki pemanggil.
+func NewRouter(cfg Config, logger *slog.Logger, pool *pgxpool.Pool) (*Router, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -51,6 +69,7 @@ func NewRouter(cfg Config, logger *slog.Logger) (*Router, error) {
 		w.Header().Set("Allow", strings.Join(allowed, ", "))
 		httpx.WriteError(w, r, httpx.MethodNotAllowed)
 	})
+	mount(router, cfg, pool)
 	// Chi's empty-mux fast path bypasses Mux.Use. The HTTP boundary must wrap
 	// the mux itself so even an empty router/404 receives the same protection.
 	handler := chi.Chain(httpx.RequestIDs, httpx.Headers(cfg.Environment == "production"),
@@ -65,7 +84,7 @@ func FromEnvironment(lookup Lookup, output io.Writer) http.Handler {
 	cfg, err := LoadConfig(lookup)
 	if err == nil {
 		logger := NewLogger(output, cfg.LogLevel)
-		router, routerErr := NewRouter(cfg, logger)
+		router, _, routerErr := Open(context.Background(), cfg, logger)
 		if routerErr == nil {
 			return router
 		}

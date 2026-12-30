@@ -55,11 +55,12 @@ func run(parent context.Context, lookup app.Lookup, output io.Writer) error {
 		return err
 	}
 	logger := app.NewLogger(output, cfg.LogLevel)
-	router, err := app.NewRouter(cfg, logger)
+	router, closePool, err := app.Open(parent, cfg, logger)
 	if err != nil {
 		logger.Error("startup_failed", "code", "CONFIG_INVALID")
 		return err
 	}
+	defer closePool()
 	if parent.Err() != nil {
 		return nil
 	}

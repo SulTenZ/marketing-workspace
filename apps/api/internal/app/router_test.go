@@ -16,7 +16,7 @@ import (
 func TestRouterPreservesNestedRequestAndResponse(t *testing.T) {
 	cfg, _ := LoadConfig(lookupMap(devEnv()))
 	var logs bytes.Buffer
-	router, err := NewRouter(cfg, NewLogger(&logs, cfg.LogLevel))
+	router, err := NewRouter(cfg, NewLogger(&logs, cfg.LogLevel), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestRouterPreservesNestedRequestAndResponse(t *testing.T) {
 
 func TestErrorsAndOriginPolicy(t *testing.T) {
 	cfg, _ := LoadConfig(lookupMap(devEnv()))
-	router, _ := NewRouter(cfg, NewLogger(io.Discard, cfg.LogLevel))
+	router, _ := NewRouter(cfg, NewLogger(io.Discard, cfg.LogLevel), nil)
 	router.Get("/api/v1/fixture", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	cases := []struct {
 		method, path, origin string
@@ -105,7 +105,7 @@ func TestErrorsAndOriginPolicy(t *testing.T) {
 
 func TestNestedMethodNotAllowedPreservesAllowHeader(t *testing.T) {
 	cfg, _ := LoadConfig(lookupMap(devEnv()))
-	router, _ := NewRouter(cfg, NewLogger(io.Discard, cfg.LogLevel))
+	router, _ := NewRouter(cfg, NewLogger(io.Discard, cfg.LogLevel), nil)
 	router.Route("/api/v1/nested", func(child chi.Router) {
 		child.Get("/{id}", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	})
@@ -122,7 +122,7 @@ func TestNestedMethodNotAllowedPreservesAllowHeader(t *testing.T) {
 func TestRecoveryDiscardsPartialSuccessAndPanicDetails(t *testing.T) {
 	cfg, _ := LoadConfig(lookupMap(devEnv()))
 	var logs bytes.Buffer
-	router, _ := NewRouter(cfg, NewLogger(&logs, cfg.LogLevel))
+	router, _ := NewRouter(cfg, NewLogger(&logs, cfg.LogLevel), nil)
 	router.Get("/api/v1/fixture", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Set-Cookie", "private-response-cookie")
 		w.WriteHeader(200)
@@ -174,11 +174,11 @@ func TestSecurityHeadersFollowConfiguredEnvironment(t *testing.T) {
 
 func TestRouterConstructorRejectsInvalidBoundary(t *testing.T) {
 	cfg, _ := LoadConfig(lookupMap(devEnv()))
-	if _, err := NewRouter(cfg, nil); err == nil {
+	if _, err := NewRouter(cfg, nil, nil); err == nil {
 		t.Fatal("nil logger accepted")
 	}
 	cfg.Environment = ""
-	if _, err := NewRouter(cfg, NewLogger(io.Discard, 0)); err == nil {
+	if _, err := NewRouter(cfg, NewLogger(io.Discard, 0), nil); err == nil {
 		t.Fatal("invalid configuration accepted")
 	}
 }

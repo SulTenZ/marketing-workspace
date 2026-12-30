@@ -12,7 +12,11 @@ func lookupMap(values map[string]string) Lookup {
 }
 
 func devEnv() map[string]string {
-	return map[string]string{"APP_ENV": "development", "APP_ORIGIN": "http://127.0.0.1:5173"}
+	return map[string]string{
+		"APP_ENV": "development", "APP_ORIGIN": "http://127.0.0.1:5173",
+		"DATABASE_URL": "postgres://synthetic@127.0.0.1:1/none", "CSRF_SECRET": "synthetic-csrf-secret-0123456789abcdef",
+		"RATE_LIMIT_SECRET": "synthetic-rate-secret-0123456789abcdef", "IDEMPOTENCY_SECRET": "synthetic-idem-secret-0123456789abcdef",
+	}
 }
 
 func TestConfigValidEnvironments(t *testing.T) {
@@ -51,6 +55,8 @@ func TestConfigFailsClosed(t *testing.T) {
 		{"REQUEST_TIMEOUT", "1ms"}, {"REQUEST_TIMEOUT", "invalid-private-value"},
 		{"LOG_LEVEL", "private-value"}, {"LOG_LEVEL", ""},
 		{"VERCEL_ENV", "preview"}, {"VERCEL_ENV", ""},
+		{"DATABASE_URL", ""}, {"CSRF_SECRET", ""}, {"RATE_LIMIT_SECRET", "private-short"},
+		{"IDEMPOTENCY_SECRET", "synthetic-csrf-secret-0123456789abcdef"}, {"MONITORING_TOKEN", ""},
 		{"PUSH_ENABLED", "true"}, {"CRON_ENABLED", "true"}, {"PUSH_ENABLED", ""},
 	}
 	for _, test := range cases {
@@ -76,7 +82,8 @@ func TestNonDevelopmentRequiresHTTPSAndCanonicalHost(t *testing.T) {
 		"https://web.example.invalid:443", "https://[::1%25private]",
 	} {
 		t.Run(origin, func(t *testing.T) {
-			values := map[string]string{"APP_ENV": "preview", "APP_ORIGIN": origin}
+			values := devEnv()
+			values["APP_ENV"], values["APP_ORIGIN"] = "preview", origin
 			if _, err := LoadConfig(lookupMap(values)); err == nil {
 				t.Fatal("unsafe or non-canonical origin accepted")
 			}
@@ -84,18 +91,11 @@ func TestNonDevelopmentRequiresHTTPSAndCanonicalHost(t *testing.T) {
 	}
 }
 
-func TestConfigOverridesAndNoDatabaseLookup(t *testing.T) {
+func TestConfigOverrides(t *testing.T) {
 	values := devEnv()
 	values["HTTP_ADDR"], values["REQUEST_TIMEOUT"], values["LOG_LEVEL"] = "[::1]:0", "3s", "warn"
 	values["PUSH_ENABLED"], values["CRON_ENABLED"] = "false", "false"
-	lookup := func(key string) (string, bool) {
-		if strings.Contains(key, "DATABASE") || strings.Contains(key, "SECRET") {
-			t.Fatalf("M1-02 must not inspect database/secrets: %s", key)
-		}
-		value, ok := values[key]
-		return value, ok
-	}
-	cfg, err := LoadConfig(lookup)
+	cfg, err := LoadConfig(lookupMap(values))
 	if err != nil || cfg.HTTPAddr != "[::1]:0" || cfg.RequestTimeout != 3*time.Second {
 		t.Fatalf("valid overrides rejected: %+v %v", cfg, err)
 	}

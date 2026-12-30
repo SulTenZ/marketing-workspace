@@ -12,12 +12,22 @@ import (
 // Lookup membatasi pembacaan konfigurasi ke nama yang dipakai fondasi HTTP.
 type Lookup func(string) (string, bool)
 
+const minSecretBytes = 32
+
 type Config struct {
 	Environment    string
 	AppOrigin      string
 	HTTPAddr       string
 	RequestTimeout time.Duration
 	LogLevel       slog.Level
+	OnVercel       bool
+
+	// Rahasia: jangan pernah masuk log atau error.
+	DatabaseURL       string
+	CSRFSecret        string
+	RateLimitSecret   string
+	IdempotencySecret string
+	MonitoringToken   string
 }
 
 // ConfigError hanya menyimpan nama field; nilai environment tidak masuk error/log.
@@ -35,6 +45,17 @@ func LoadConfig(lookup Lookup) (Config, error) {
 	cfg.AppOrigin, _ = lookup("APP_ORIGIN")
 	if marker, ok := lookup("VERCEL_ENV"); ok && (marker == "" || marker != cfg.Environment) {
 		return Config{}, &ConfigError{Field: "VERCEL_ENV"}
+	}
+	_, cfg.OnVercel = lookup("VERCEL_ENV")
+	cfg.DatabaseURL, _ = lookup("DATABASE_URL")
+	cfg.CSRFSecret, _ = lookup("CSRF_SECRET")
+	cfg.RateLimitSecret, _ = lookup("RATE_LIMIT_SECRET")
+	cfg.IdempotencySecret, _ = lookup("IDEMPOTENCY_SECRET")
+	if token, ok := lookup("MONITORING_TOKEN"); ok {
+		if len(token) < minSecretBytes {
+			return Config{}, &ConfigError{Field: "MONITORING_TOKEN"}
+		}
+		cfg.MonitoringToken = token
 	}
 	if addr, ok := lookup("HTTP_ADDR"); ok {
 		cfg.HTTPAddr = addr
@@ -118,6 +139,19 @@ func (c Config) Validate() error {
 	n, portErr := strconv.Atoi(port)
 	if err != nil || ip == nil || !ip.IsLoopback() || portErr != nil || n < 0 || n > 65535 {
 		return &ConfigError{Field: "HTTP_ADDR"}
+	}
+	if c.DatabaseURL == "" {
+		return &ConfigError{Field: "DATABASE_URL"}
+	}
+	for _, secret := range []struct{ field, value string }{
+		{"CSRF_SECRET", c.CSRFSecret}, {"RATE_LIMIT_SECRET", c.RateLimitSecret}, {"IDEMPOTENCY_SECRET", c.IdempotencySecret},
+	} {
+		if len(secret.value) < minSecretBytes {
+			return &ConfigError{Field: secret.field}
+		}
+	}
+	if c.CSRFSecret == c.RateLimitSecret || c.CSRFSecret == c.IdempotencySecret || c.RateLimitSecret == c.IdempotencySecret {
+		return &ConfigError{Field: "CSRF_SECRET"}
 	}
 	if c.RequestTimeout < time.Second || c.RequestTimeout > 30*time.Second {
 		return &ConfigError{Field: "REQUEST_TIMEOUT"}

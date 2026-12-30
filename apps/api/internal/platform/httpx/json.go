@@ -39,7 +39,8 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, destination any) ErrorCo
 		}
 		return InvalidJSON
 	}
-	if !utf8.Valid(payload) {
+	// Tanpa pemeriksaan ini, body `null` lolos sebagai objek kosong.
+	if !utf8.Valid(payload) || bytes.Equal(bytes.TrimSpace(payload), []byte("null")) {
 		return InvalidJSON
 	}
 	decoder := json.NewDecoder(bytes.NewReader(payload))

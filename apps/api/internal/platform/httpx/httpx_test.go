@@ -119,6 +119,7 @@ func TestJSONBoundary(t *testing.T) {
 		{"invalid utf8", "{\"title\":\"" + string([]byte{0xff}) + "\"}", "application/json", false, 400, InvalidJSON},
 		{"unknown", `{"title":"ok","completed_by":"private"}`, "application/json", false, 400, InvalidJSON},
 		{"broken", `{"title":`, "application/json", false, 400, InvalidJSON},
+		{"null", ` null `, "application/json", false, 400, InvalidJSON},
 		{"empty", ``, "application/json", false, 400, InvalidJSON},
 		{"multiple", `{"title":"one"}{"title":"two"}`, "application/json", false, 400, InvalidJSON},
 		{"trailing", `{"title":"ok"} private`, "application/json", false, 400, InvalidJSON},
