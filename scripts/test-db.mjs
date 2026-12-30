@@ -23,7 +23,8 @@ try {
     await sleep(500);
   }
   const address = docker('port', id, '5432/tcp').split('\n')[0];
-  ({ status } = spawnSync('go', ['test', '-race', '-count=1', ...process.argv.slice(2), './cmd/migrate'], {
+  // -p=1: role marketing_app berlaku se-cluster, sehingga package tidak boleh migrasi bersamaan.
+  ({ status } = spawnSync('go', ['test', '-race', '-count=1', '-p=1', ...process.argv.slice(2), './...'], {
     cwd: new URL('../apps/api/', import.meta.url),
     stdio: 'inherit',
     env: {

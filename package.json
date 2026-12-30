@@ -26,6 +26,7 @@
     "test:db": "node scripts/test-db.mjs",
     "test:smoke": "node scripts/smoke.mjs",
     "db:migrate": "cd apps/api && go run ./cmd/migrate up",
+    "db:bootstrap": "cd apps/api && go run ./cmd/bootstrap",
     "db:status": "cd apps/api && go run ./cmd/migrate status",
     "build:web": "pnpm --filter @marketing-workspace/web build",
     "build:api": "cd apps/api && go build -o ../../.cache/marketing-api ./cmd/server",

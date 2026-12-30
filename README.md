@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-04 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-05 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -120,6 +120,17 @@ CREATE ROLE app_login LOGIN PASSWORD '...' IN ROLE marketing_app;
 
 Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibuat lewat Console menjadi anggota `neon_superuser` yang dapat menulis semua tabel, sehingga audit tidak lagi append-only. Hak role aktual pada Neon diperiksa di M1-10.
 
+### Membuat Supervisor pertama
+
+Setelah migration dan login runtime tersedia, jalankan sekali per environment dari terminal interaktif:
+
+```sh
+export DATABASE_URL='postgres://APP_LOGIN:PASSWORD@POOLED_HOST/DB?sslmode=verify-full'
+pnpm db:bootstrap -username NAMA -name 'Nama Tampilan' -email EMAIL
+```
+
+`-email` opsional. Periksa baris `Target:` sebelum mengetik password; ketikan tidak ditampilkan, dan password tidak diterima dari argumen, environment, atau pipe. Password ini sementara dan wajib diganti saat login pertama. Perintah ditolak bila sudah ada akun, termasuk akun nonaktif, sehingga bukan jalur recovery. Akun berikutnya dibuat Supervisor melalui aplikasi (M1-07).
+
 `pnpm test:db` membutuhkan Docker. Script membuat PostgreSQL 17 sekali pakai pada port loopback acak, menjalankan test integrasi, lalu menghapus container. Tanpa `TEST_DATABASE_URL`, test integrasi dilewati oleh `pnpm test`; jadi `pnpm quality` saja tidak membuktikan perubahan schema.
 
 ## Kontrak API dan client
@@ -140,8 +151,9 @@ Frontend memanggil API hanya melalui `createApiClient` di `apps/web/src/lib/api/
 | `pnpm test` | Vitest dan go test |
 | `pnpm build` | Build web dengan adapter Vercel dan binary Go lokal di .cache/ |
 | `pnpm quality` | Seluruh checks, lint, test dan build di atas |
-| `pnpm test:db` | Test integrasi migration, constraint, lock dan hak role pada PostgreSQL sekali pakai (Docker) |
+| `pnpm test:db` | Seluruh test Go termasuk integrasi migration, constraint, lock, hak role dan bootstrap pada PostgreSQL sekali pakai (Docker) |
 | `pnpm db:status` / `pnpm db:migrate` | Melihat / menerapkan migration ke `DATABASE_DIRECT_URL` |
+| `pnpm db:bootstrap` | Membuat Supervisor pertama pada `DATABASE_URL` |
 | `pnpm test:smoke` | Memeriksa SSR web, API JSON/request ID/no-store dan penolakan Origin, ketika kedua server lokal berjalan |
 | `pnpm audit --audit-level high` | Memeriksa advisory dependency frontend pada registry |
 

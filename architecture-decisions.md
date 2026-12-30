@@ -97,3 +97,15 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal; belum ada handl
 - Login gagal memakai 401 `INVALID_CREDENTIALS`, berbeda dari 401 `SESSION_INVALID` yang memicu login ulang. current_password salah memakai 422.
 - Filter audit memakai tanggal WITA `from`/`to` inklusif.
 - `/readyz` memakai bearer token khusus monitoring. PRD hanya menyebut "monitoring terotorisasi"; variabel secret-nya ditetapkan saat endpoint dibuat.
+
+## ADR-006 — Bootstrap Supervisor dan password M1-05
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lokal; Neon dan runtime Vercel dibuktikan pada M1-10.
+
+**Argon2id.** `golang.org/x/crypto/argon2` dengan baseline OWASP pada PRD: 19 MiB, 2 iterasi, paralel 1, salt acak 16 byte, dan key 32 byte. Parameter tersimpan pada hash, sehingga dapat dinaikkan tanpa membatalkan password lama. Benchmark pada Apple M4: sekitar 17 ms dan 20 MB per hash. Angka ini bukan ukuran Vercel; ukur ulang pada M1-10 sebelum menaikkan parameter. Panjang 12–128 dihitung per code point; UTF-8 invalid ditolak dan password tidak dipotong atau dinormalisasi.
+
+**Bootstrap.** CLI memakai `DATABASE_URL` dengan login runtime, bukan role pemilik, karena hak `marketing_app` sudah cukup. Transaksi mengunci baris `workspace_settings` lebih dahulu, lalu memeriksa bahwa belum ada akun. Baris yang sama direncanakan menjadi lock administrasi untuk guard Supervisor terakhir pada M1-07. Akun dan audit `user.bootstrap` di-commit bersama; actor audit null dan email tidak dicatat.
+
+**Password awal dianggap sementara.** PRD mewajibkan penggantian temporary password tanpa menyebut password bootstrap secara khusus. Default yang dipakai: akun bootstrap juga `must_change_password=true`, karena operator CLI belum tentu pemilik akun. Pembatasan akses sampai password diganti ditegakkan backend pada M1-06.
+
+**Test database.** `pnpm test:db` menjalankan package satu per satu (`-p=1`) karena role `marketing_app` berlaku untuk seluruh server PostgreSQL, sehingga migration paralel dapat bertabrakan.
