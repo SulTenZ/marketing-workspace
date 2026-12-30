@@ -15,7 +15,7 @@
 		hint?: string;
 		error?: string;
 		value?: string;
-		type?: 'text' | 'password' | 'email' | 'time';
+		type?: 'text' | 'password' | 'email' | 'time' | 'date' | 'url' | 'search';
 	} = $props();
 	const id = $props.id();
 </script>

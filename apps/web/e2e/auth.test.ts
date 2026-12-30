@@ -1,20 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-
-const password = process.env.E2E_PASSWORD!;
-
-async function signIn(page: Page, username: string, secret = password) {
-	await page.getByLabel('Username atau email').fill(username);
-	await page.getByLabel('Password').fill(secret);
-	await page.getByRole('button', { name: 'Masuk' }).click();
-}
-
-async function open(browser: Browser, username: string, path = '/') {
-	const page = await (await browser.newContext()).newPage();
-	await page.goto(path);
-	await signIn(page, username);
-	await page.waitForURL((url) => url.pathname !== '/login');
-	return page;
-}
+import { expect, test } from '@playwright/test';
+import { open, signIn } from './session';
 
 test('login kembali ke halaman tujuan dan menolak situs lain', async ({ page }) => {
 	const problems: string[] = [];

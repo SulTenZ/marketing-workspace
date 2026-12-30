@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import ListTodoIcon from '@lucide/svelte/icons/list-todo';
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import UserIcon from '@lucide/svelte/icons/user';
@@ -13,6 +14,7 @@
 
 	const links = $derived([
 		{ href: resolve('/(app)'), label: 'Beranda', icon: HouseIcon },
+		{ href: resolve('/(app)/tasks'), label: 'Tugas', icon: ListTodoIcon },
 		{ href: resolve('/(app)/settings/profile'), label: 'Profil', icon: UserIcon },
 		...(user.role === 'supervisor'
 			? [
@@ -28,7 +30,9 @@
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- href sudah melalui resolve() -->
 		<a
 			href={link.href}
-			aria-current={page.url.pathname === link.href ? 'page' : undefined}
+			aria-current={page.url.pathname === link.href || page.url.pathname.startsWith(`${link.href}/`)
+				? 'page'
+				: undefined}
 			class="flex items-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-foreground {itemClass}"
 		>
 			<link.icon class="size-5 shrink-0" aria-hidden="true" />

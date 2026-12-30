@@ -16,6 +16,27 @@ export class PagedList<T> {
 		await this.#run(++this.#generation);
 	}
 
+	/** Menyegarkan tanpa memotong halaman yang sudah dibuka; gangguan sesaat diabaikan. */
+	async refresh() {
+		if (this.status !== 'ready') return this.reload();
+		const generation = ++this.#generation;
+		const items: T[] = [];
+		let cursor: string | null = null;
+		try {
+			do {
+				const result: PageResponse<T> = await this.fetchPage(cursor ?? undefined);
+				if (generation !== this.#generation) return;
+				items.push(...result.data);
+				cursor = result.page.next_cursor;
+			} while (cursor && items.length < this.items.length);
+		} catch (error) {
+			if (!(error instanceof ApiError)) throw error;
+			return;
+		}
+		this.items = items;
+		this.cursor = cursor;
+	}
+
 	async more() {
 		if (!this.cursor || this.loadingMore) return;
 		this.loadingMore = true;
