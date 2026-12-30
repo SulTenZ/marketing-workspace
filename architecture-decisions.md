@@ -158,12 +158,35 @@ Pemilik produk meminta minimal 6 karakter karena aplikasi hanya dipakai dua oran
 
 ## ADR-011 — IP pengunjung melalui proxy
 
-Tanggal: 30 Desember 2026 WITA. Status: diuji lokal; perilaku header di Vercel dibuktikan pada M1-10.
+Tanggal: 30 Desember 2026 WITA. Status: terbukti pada preview Vercel (ADR-013).
 
 Vercel menimpa `X-Forwarded-For`/`X-Real-IP`, sehingga API hanya melihat IP server web dan batas 30 login per IP akan dipakai bersama. Server web mengirim IP pengunjung lewat `X-UM-Client-IP` beserta `PROXY_SECRET`; API mempercayainya hanya bila rahasia cocok. Header bernama sama dari browser dibuang oleh allowlist proxy. Ini menggantikan bagian IP klien pada ADR-007.
 
 ## ADR-012 — Paket entry untuk builder Go Vercel
 
-Tanggal: 30 Desember 2026 WITA. Status: build Vercel ditiru secara lokal; deployment dibuktikan pada M1-10.
+Tanggal: 30 Desember 2026 WITA. Status: terbukti pada preview Vercel (ADR-013).
 
 Builder Go Vercel mengganti nama module menjadi `handler`, sehingga `api/index.go` tidak boleh mengimpor `internal/` langsung. Paket tipis `apps/api/entry` membuka `app.FromEnvironment` untuk adapter tersebut. Deploy dikirim dari salinan `git archive HEAD`, bukan folder kerja, agar `.tools/` dan `.cache/` tidak ikut terunggah.
+
+## ADR-013 — Hasil spike Vercel/Neon, batas, dan biaya
+
+Tanggal: 30 Desember 2026 WITA. Status: terbukti pada preview; pilihan paket production terbuka (DEC-002).
+
+**Topologi.** Dua project Vercel di region `sin1`: `unggulmart-marketing-web` (adapter Vercel SvelteKit) dan `unggulmart-marketing-api` (Go serverless lewat `api/index.go`). Neon Singapura PostgreSQL 17, branch `preview` terpisah dari `main`. Deployment pertama tiap project wajib berlabel Production, sehingga dipasang tanpa env: API menjawab 503 dan tidak mengenal database. Preview terkunci Vercel Authentication; server web menembusnya ke API dengan `API_BYPASS_SECRET`. Git belum dihubungkan ke Vercel; deploy masih manual.
+
+**Terbukti di preview.** Path bertingkat, query, dan body; cookie `__Host-um_session` tanpa Domain; penolakan tanpa CSRF/Origin langsung dan lewat proxy; IP pengunjung sama lewat web dan API, dan header palsu diabaikan. Versi terpasang mengikuti ADR-003.
+
+**Kecepatan.** Dari satu laptop, delapan sampel: `auth/me` median 114 ms, login 230 ms, jadi hash Argon2id dan query login menambah sekitar 115 ms. Lima login bersamaan selesai dalam 0,8 detik. Ini indikasi, bukan load test; parameter Argon2id tidak diubah.
+
+**Pooling.** Runtime memakai endpoint pooled dengan maksimal 3 koneksi per instance; migration memakai koneksi direct.
+
+**Batas dan biaya**, menurut dokumentasi resmi [fungsi](https://vercel.com/docs/functions/limitations), [cron](https://vercel.com/docs/cron-jobs/usage-and-pricing), [Pro](https://vercel.com/docs/plans/pro-plan), dan [Neon](https://neon.com/docs/introduction/plans) pada tanggal ini:
+
+| Layanan | Gratis | Berbayar |
+|---|---|---|
+| Vercel | Hobby $0; hanya pribadi/nonkomersial; fungsi 2 GB/300 detik; cron sekali sehari, bisa meleset dalam jam yang dijadwalkan | Pro $20/bulan termasuk satu seat deploy dan kredit pemakaian $20; seat deploy tambahan $20/bulan; cron sampai tiap menit |
+| Neon | $0; 100 CU-hour, 1 GB, transfer 5 GB per project; restore 6 jam | Launch tanpa biaya minimum: $0,106/CU-hour, $0,35/GB-bulan |
+
+Body request dibatasi 4,5 MB. Pemilik meminta tanpa biaya; Hobby dipakai untuk uji coba. Reminder M5 membutuhkan jadwal lebih rapat dari cron Hobby, sehingga paket atau scheduler lain harus diputuskan sebelum production.
+
+**PWA.** Belum dibangun; service worker mengikuti M6 dan tidak diuji pada spike ini.

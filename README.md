@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-08 tersedia. Web memuat login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: M1 selesai dan terbukti pada preview Vercel/Neon; belum ada production yang dapat dipakai. Web memuat login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -119,7 +119,7 @@ Timeout/cancellation menghasilkan JSON 503 REQUEST_TIMEOUT/REQUEST_CANCELLED. Re
 
 Log JSON hanya memuat metadata yang diizinkan: waktu/level/message, request ID, action, method standar, status, error_code generik HTTP_XXX, latency, serta kode startup/panic tetap. Error 5xx juga membawa `cause` berupa kode teknis seperti SQLSTATE, bukan pesan error. Tidak mencatat URL/path/query, IP/forwarded headers, body, Cookie/Set-Cookie, Authorization/CSRF, arbitrary error atau panic value. Request ID dibuat server; header request ID dari klien diabaikan. Boundary tidak mempercayai forwarded headers dan tidak membuka CORS. Origin guard ini belum menggantikan session/CSRF/authorization yang dikerjakan di milestone auth.
 
-Pemeriksaan APP_ENV/VERCEL_ENV dan bentuk origin tidak membuktikan pasangan web/API benar secara operasional. Go/Chi routing cloud, pairing preview, Cookie/Set-Cookie melalui proxy, serta batas durasi Vercel tetap harus dibuktikan pada M1-10. Batas timeout lokal belum dianggap verifikasi runtime cloud.
+Pemeriksaan APP_ENV/VERCEL_ENV dan bentuk origin tidak membuktikan pasangan web/API benar secara operasional. Go/Chi routing, pairing, dan Cookie/Set-Cookie melalui proxy sudah dibuktikan pada preview ([ADR-013](architecture-decisions.md)); ulangi pemeriksaan itu untuk production.
 
 ## Database dan migration
 
@@ -139,7 +139,7 @@ Migration membuat role grup `marketing_app` tanpa login. Buat login runtime seka
 CREATE ROLE app_login LOGIN PASSWORD '...' IN ROLE marketing_app;
 ```
 
-Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibuat lewat Console menjadi anggota `neon_superuser` yang dapat menulis semua tabel, sehingga audit tidak lagi append-only. Hak role aktual pada Neon diperiksa di M1-10.
+Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibuat lewat Console menjadi anggota `neon_superuser` yang dapat menulis semua tabel, sehingga audit tidak lagi append-only. Login preview dibuat dengan cara ini dan haknya sudah diperiksa.
 
 ### Membuat Supervisor pertama
 
@@ -188,4 +188,4 @@ Visual halaman fondasi diperiksa pada Chrome desktop. Sesi browser otomatis menc
 
 `pnpm audit` pada 30 Desember 2026 tidak menemukan advisory setelah pembaruan dependency di [ADR-003](architecture-decisions.md). BUG-001 ditutup karena advisory `deepmerge` ditarik resmi. `pnpm-workspace.yaml` memuat satu override: `tar` 8 untuk `@mapbox/node-pre-gyp`; hapus setelah paket itu memakai `tar` >=8. Ulangi audit sebelum preview/production.
 
-Build dan test adapter lokal bukan bukti deployment Vercel, proxy cookie, atau kesiapan production; gate itu tetap terbuka di TODO. Migration baru diuji pada PostgreSQL lokal sekali pakai, belum pada Neon.
+Build lokal dan preview yang lulus bukan bukti kesiapan production; gate itu tetap terbuka di TODO. Migration baru diuji pada PostgreSQL lokal sekali pakai, belum pada Neon.

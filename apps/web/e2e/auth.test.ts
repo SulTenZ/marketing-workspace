@@ -29,8 +29,11 @@ test('login kembali ke halaman tujuan dan menolak situs lain', async ({ page }) 
 	await expect(page.getByRole('alert')).toContainText('password salah');
 	await signIn(page, 'staff');
 	await expect(page.getByRole('heading', { name: 'Profil' })).toBeVisible();
-	const cookie = (await page.context().cookies()).find(({ name }) => name === 'um_session');
-	expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
+	const secure = page.url().startsWith('https:');
+	const cookie = (await page.context().cookies()).find(
+		({ name }) => name === (secure ? '__Host-um_session' : 'um_session')
+	);
+	expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/', secure });
 	expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0);
 
 	await page.getByRole('button', { name: 'Keluar' }).click();

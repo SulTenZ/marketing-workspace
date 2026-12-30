@@ -32,20 +32,20 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 
 | Milestone | Status | Selesai/Total | Progres | Gate |
 |---|---|---|---|---|
-| M1 — Foundation, database, auth | IN_PROGRESS | 9/11 | 81,8% | M1-GATE: TODO |
+| M1 — Foundation, database, auth | DONE | 11/11 | 100% | M1-GATE: DONE |
 | M2 — Task & Direct Completion | TODO | 0/8 | 0% | M2-GATE: TODO |
 | M3 — Optional Review | TODO | 0/8 | 0% | M3-GATE: TODO |
 | M4 — Marketing & Dual Calendar | TODO | 0/6 | 0% | M4-GATE: TODO |
 | M5 — Event Reminder | TODO | 0/6 | 0% | M5-GATE: TODO |
 | M6 — PWA & Push | TODO | 0/6 | 0% | M6-GATE: TODO |
 | M7 — Hardening & Production | TODO | 0/8 | 0% | M7-GATE: TODO |
-| **Total implementasi** | **IN_PROGRESS** | **9/53** | **17,0%** | **0/7 gate selesai** |
+| **Total implementasi** | **IN_PROGRESS** | **11/53** | **20,8%** | **1/7 gate selesai** |
 
 ## Fokus sesi berikutnya
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M1-10 | Deploy pertama kedua project Vercel, lalu uji preview | Claude Code | Vercel mewajibkan deployment pertama berlabel Production; menunggu izin pemilik |
+| M2-01 | Schema task, child, history dan inbox awal | — | Konfirmasi OQ-02 (DEC-006) sebelum schema final |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -72,9 +72,9 @@ Sumber: PRD §24 dan bagian domain terkait; AGENTS serta architecture berlaku pa
 | M1-07 | DONE | User management dan workspace settings | M1-06 | Supervisor membuat/mengubah/nonaktifkan akun, reset/role dan jam reminder; last-supervisor guard atomik, session revoke dan audit diuji. Guard tanggung jawab ditambahkan bersama domain: task M2, review M3, event M4. | Claude Code | 2026-12-30 WITA: internal/users (admin, handler), internal/platform/httpx/page.go. PASS pnpm quality dan pnpm test:db: izin Staff/password sementara/anonim, idempotency, version, last-supervisor bersamaan, revoke sesi, audit tanpa rahasia, pagination dan batas hari WITA. Lihat ADR-008. |
 | M1-08 | DONE | Shell UI dan auth screens | M1-06 | Login/change-password, sidebar desktop, nav mobile, settings/profile/users; dua sesi terpisah; 401/403 dan return path aman. | Claude Code | 2026-12-30 WITA: apps/web/src/routes, lib/features, lib/server/proxy.ts, e2e/auth.test.ts. PASS pnpm quality dan pnpm test:e2e pada build production: dua sesi beda peran, password sementara, return path aman, konflik versi, keyboard, 360 px dan 1440 px. Lihat ADR-009. Screen reader dan perangkat nyata belum diuji. |
 | M1-09 | DONE | CI dan test foundation | M1-01, M1-03, M1-04 | Scripts quality nyata, Svelte/TS/build, gofmt/vet/test, PostgreSQL integration, OpenAPI drift dan secret scan berjalan. | Claude Code | 2026-12-30 WITA: .github/workflows/ci.yml dan .gitleaks.toml ditulis; PASS lokal dan run GitHub pertama pada 491cef5: Quality, Database, Browser, Security. Branch protection belum diatur. |
-| M1-10 | IN_PROGRESS | Spike deployment dan pairing environment | M1-06, M1-09 | Dua project Vercel; nested Go routes/query/body, Cookie/Set-Cookie dan CSRF melalui proxy terbukti; preview DB/API terpisah, cron/push OFF. | Claude Code | 2026-12-30 WITA: Neon project (Singapura, PostgreSQL 17) dengan branch preview terpisah sudah dimigrasi; login runtime terbukti bukan anggota neon_superuser, tanpa UPDATE audit dan tanpa DELETE users. Dua project Vercel dan env preview dibuat; belum ada deployment. |
-| M1-11 | TODO | Catat keputusan runtime dan biaya | M1-10 | ADR adapter/PWA/version/limits/pooling tersedia; paket bisnis dan kebutuhan cron diverifikasi, biaya/budget dicatat tanpa asumsi gratis. | — | — |
-| M1-GATE | TODO | Acceptance milestone | Seluruh task M1 | Dua sesi beda role; Go/Chi Vercel dan cookie/CSRF proxy terbukti; DB preview terpisah; reset/last-supervisor lulus; keputusan biaya tercatat. | — | — |
+| M1-10 | DONE | Spike deployment dan pairing environment | M1-06, M1-09 | Dua project Vercel; nested Go routes/query/body, Cookie/Set-Cookie dan CSRF melalui proxy terbukti; preview DB/API terpisah, cron/push OFF. | Claude Code | 2026-12-30 WITA: Neon project (Singapura, PostgreSQL 17) dengan branch preview terpisah sudah dimigrasi; login runtime terbukti bukan anggota neon_superuser, tanpa UPDATE audit dan tanpa DELETE users. Dua project Vercel ter-deploy; production hanya pembuka tanpa env (API 503). PASS pada preview: playwright 6/6 (satu assertion nama cookie HTTPS diperbaiki lalu diulang), nested path/query/body, cookie __Host-/Secure/HttpOnly, CSRF dan Origin langsung maupun lewat proxy, IP pengunjung sama lewat web dan API serta tahan pemalsuan header, 429 setelah 5 gagal, logout. Preview terkunci Vercel Authentication; push OFF dan tidak ada cron. ADR-011–ADR-013. |
+| M1-11 | DONE | Catat keputusan runtime dan biaya | M1-10 | ADR adapter/PWA/version/limits/pooling tersedia; paket bisnis dan kebutuhan cron diverifikasi, biaya/budget dicatat tanpa asumsi gratis. | Claude Code | 2026-12-30 WITA: ADR-013 (adapter, versi, limit, pooling, biaya, cron) dari dokumentasi resmi dan pengukuran preview. Pilihan paket untuk pemakaian kantor tetap terbuka pada DEC-002. |
+| M1-GATE | DONE | Acceptance milestone | Seluruh task M1 | Dua sesi beda role; Go/Chi Vercel dan cookie/CSRF proxy terbukti; DB preview terpisah; reset/last-supervisor lulus; keputusan biaya tercatat. | Claude Code | 2026-12-30 WITA: dua sesi beda role dan reset/last-supervisor lulus (test:e2e, test:db); Vercel dan cookie/CSRF terbukti pada preview (M1-10); biaya tercatat (ADR-013). Pemilik meminta tanpa biaya; paket sebelum production tetap DEC-002. |
 
 ### Bukti M1-01 — 29 Oktober 2026 WITA
 
@@ -230,7 +230,7 @@ Tidak ada bug implementasi atau blocker yang telah diverifikasi pada baseline. P
 
 | ID | Status | Jenis | Ringkasan / keputusan yang dibutuhkan | Terkait | PIC | Resolusi / bukti |
 |---|---|---|---|---|---|---|
-| DEC-001 | TODO | Keputusan | Adapter, Go routing, cookie proxy, limits/region dan pasangan preview | M1-10, M1-11 | — | ADR-001 mencatat tooling; ADR-002 mencatat handler Go dan pengujian lokal M1-02. Spike Go/cloud, cookie proxy, limits dan preview nyata belum dibuktikan. |
+| DEC-001 | DONE | Keputusan | Adapter, Go routing, cookie proxy, limits/region dan pasangan preview | M1-10, M1-11 | — | ADR-001 mencatat tooling; ADR-002 mencatat handler Go dan pengujian lokal M1-02. 2026-12-30: dibuktikan pada preview nyata, lihat ADR-011–ADR-013. |
 | DEC-002 | TODO | Keputusan | OQ-01: paket bisnis, budget/pemilik akun dan biaya; OQ-09: interval cron dan keterlambatan reminder yang diterima | M1-11, M5-06, M7-06, M7-08 | — | Spike/biaya dicatat M1; OQ-01 sebelum production/cron berbayar; OQ-09 sebelum reminder M5 di production. Verifikasi aktual, tanpa nominal tebakan. 2026-12-30: pemilik produk meminta tanpa biaya. Vercel Terms membatasi Hobby untuk pemakaian pribadi/nonkomersial dan cron Hobby maksimal sekali sehari; pemakaian kantor di Hobby berisiko dan perlu keputusan. Neon Free: 100 CU-hour, 1 GB, restore 6 jam per project. |
 | DEC-003 | TODO | Data | OQ-06: sumber/cakupan Hijriyah Indonesia dan fallback yang layak rilis | M4-04, M4-GATE, M7-07 | — | Putuskan pada gate M4; provenance/fixtures serta keterbatasan harus jelas. |
 | DEC-004 | TODO | Operasional | OQ-08: retensi, akses recovery, backup storage serta target RPO/RTO | M7-05, M7-06, M7-08 | — | Default PRD dikonfirmasi dan dibuktikan sebelum production. |
@@ -263,5 +263,6 @@ Jika task dipecah, pertahankan ID induk dan gunakan suffix `M2-03a`/`M2-03b`, de
 | 2026-12-30 | M1-08 | Claude Code menyelesaikan login, ganti password, shell desktop/mobile, profil, pengguna dan pengaturan: TODO → IN_PROGRESS → DONE. M1-09 → VERIFY. | PASS quality dan test:e2e; ADR-009. Progres 8/53 (15,1%); M1 8/11 (72,7%); 0/7 gate. |
 | 2026-12-30 | M1-09 | CI pertama lulus pada empat job: VERIFY → DONE. DEC-002 mencatat permintaan tanpa biaya dan batas paket gratis. | Progres 9/53 (17,0%); M1 9/11 (81,8%); 0/7 gate. M1-10 menunggu akses dan izin deploy. |
 | 2026-12-30 | M1-05–M1-08 | Atas permintaan pemilik produk, panjang password minimal diubah dari 12 menjadi 6 pada PRD, kontrak, backend, dan UI. | ADR-010. PASS quality, test:db, dan test:e2e. Status dan progres tidak berubah. |
+| 2026-12-30 | M1-10, M1-11, M1-GATE | Atas izin pemilik, kedua project Vercel di-deploy: pembuka production tanpa env, lalu preview dengan Neon branch preview. Builder Go Vercel menolak impor internal/ dari adapter; diperbaiki dengan paket entry. DEC-001 ditutup. | PASS e2e dan probe keamanan pada preview; ADR-011–ADR-013. Progres 11/53 (20,8%); M1 11/11; 1/7 gate. Perangkat HP nyata dan screen reader belum diuji. Berikutnya M2-01. |
 
 Tambahkan satu baris ringkas per perubahan bermakna; status terkini tetap di tabel task. Log tidak menggantikan bukti. Saat bug membuka kembali pekerjaan DONE, ubah task terdampak ke TODO/IN_PROGRESS/BLOCKED sesuai kondisi, tautkan BUG, hitung ulang ringkasan, dan buka kembali gate bila acceptance milestone tidak lagi terpenuhi. Gate yang dibuka kembali menahan milestone lanjutan sampai dampaknya dinilai.
