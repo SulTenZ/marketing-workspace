@@ -190,3 +190,17 @@ Tanggal: 30 Desember 2026 WITA. Status: terbukti pada preview; pilihan paket pro
 Body request dibatasi 4,5 MB. Pemilik meminta tanpa biaya; Hobby dipakai untuk uji coba. Reminder M5 membutuhkan jadwal lebih rapat dari cron Hobby, sehingga paket atau scheduler lain harus diputuskan sebelum production.
 
 **PWA.** Belum dibangun; service worker mengikuti M6 dan tidak diuji pada spike ini.
+
+## ADR-014 — Task dan penyelesaian langsung M2
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai; diuji lokal, CI, dan preview.
+
+**Kontrak mutasi.** Setiap mutasi checklist dan link mengembalikan Task lengkap agar UI langsung memegang versi terbaru. Komentar tidak menaikkan versi. Perubahan tanpa beda nilai juga tidak menaikkan versi.
+
+**Override Supervisor.** Perubahan pada tugas orang lain wajib beralasan. Alasan arsip/pulihkan sekaligus menjadi alasan override. DELETE tidak memakai body, sehingga alasan dikirim percent-encoded lewat `X-Admin-Override-Reason` dan versi lewat `If-Match`.
+
+**Concurrency.** Advisory lock per aktor dan key menahan replay bersamaan. Penunjukan PIC dan deaktivasi akun mengunci baris pengguna yang sama. Deadlock dipetakan ke VERSION_CONFLICT agar klien memuat ulang.
+
+**UI.** Tombol berasal dari `allowed_actions`, dan drag papan memanggil aksi yang sama. Kartu baru berpindah setelah server menyetujui. Filter tersimpan di URL. Saat konflik, isian pengguna dipertahankan dan nilai server ditampilkan di sampingnya. Drag memakai fitur bawaan browser tanpa dependency; di layar sentuh tersedia tombol.
+
+**Ditunda.** Kolom reviewer dan requires_review sudah ada di schema, tetapi belum dibuka API sampai M3, termasuk Reopen. Inbox penugasan sudah ditulis; halamannya hadir di M6.

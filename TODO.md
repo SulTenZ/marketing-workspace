@@ -33,19 +33,19 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 | Milestone | Status | Selesai/Total | Progres | Gate |
 |---|---|---|---|---|
 | M1 — Foundation, database, auth | DONE | 11/11 | 100% | M1-GATE: DONE |
-| M2 — Task & Direct Completion | TODO | 0/8 | 0% | M2-GATE: TODO |
+| M2 — Task & Direct Completion | VERIFY | 5/8 | 62,5% | M2-GATE: VERIFY |
 | M3 — Optional Review | TODO | 0/8 | 0% | M3-GATE: TODO |
 | M4 — Marketing & Dual Calendar | TODO | 0/6 | 0% | M4-GATE: TODO |
 | M5 — Event Reminder | TODO | 0/6 | 0% | M5-GATE: TODO |
 | M6 — PWA & Push | TODO | 0/6 | 0% | M6-GATE: TODO |
 | M7 — Hardening & Production | TODO | 0/8 | 0% | M7-GATE: TODO |
-| **Total implementasi** | **IN_PROGRESS** | **11/53** | **20,8%** | **1/7 gate selesai** |
+| **Total implementasi** | **IN_PROGRESS** | **16/53** | **30,2%** | **1/7 gate selesai** |
 
 ## Fokus sesi berikutnya
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M2-01 | Schema task, child, history dan inbox awal | — | Konfirmasi OQ-02 (DEC-006) sebelum schema final |
+| M2-04, M2-05, M2-08 | Tutup M2 setelah kebijakan checklist dan komentar dikonfirmasi | Pemilik produk | Konfirmasi OQ-05 (DEC-009) dan OQ-10 (DEC-010) |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -140,15 +140,15 @@ Sumber: PRD §24 dan bagian domain terkait; AGENTS serta architecture berlaku pa
 
 | ID | Status | Task | Dependensi | Kriteria selesai | PIC | Bukti / catatan |
 |---|---|---|---|---|---|---|
-| M2-01 | TODO | Schema task, child, history dan inbox awal | M1-GATE | Migration task/checklist/comments/links/activity serta inbox dan tabel pendukung sesuai kebutuhan writer; completion CHECK dasar, version/content_revision dan ledger idempotency diuji. Kolom/FK menuju tabel event/round/reminder ditunda sesuai PRD §13.5; inbox task-only. Konfirmasi OQ-02 (DEC-006) sebelum schema final. | — | — |
-| M2-02 | TODO | Policy, transaction dan idempotency task | M2-01 | Creator/PIC/admin override sesuai matrix; version/revision dan replay key aman; rollback audit/inbox serta SQL parameter diuji. | — | — |
-| M2-03 | TODO | Task CRUD, assignment, archive/restore dan guard PIC | M2-02 | Create/read/update/filter/pagination, PIC aktif, review OFF; archive flag; assignment inbox atomik, self-assignment tanpa inbox. Deaktivasi PIC task terbuka ditolak 409 ACTIVE_RESPONSIBILITIES; assignment-versus-deaktivasi diserialisasi melalui lock pengguna dan diuji. | — | — |
-| M2-04 | TODO | Checklist, komentar dan links | M2-03 | Limits/reorder/URL tervalidasi; checklist/link memakai expected_version dan menaikkan task version/content_revision. Komentar append-only memakai Idempotency-Key dan izin, tanpa expected_version maupun kenaikan task version/content_revision; history terisi. Konfirmasi kebijakan komentar OQ-10 (DEC-010) sebelum UAT M2. | — | — |
-| M2-05 | TODO | Start, return dan direct completion | M2-04 | Hanya PIC; todo→in_progress→done; checklist selesai; completed_by/waktu server/method direct dan completion CHECK dasar; transisi ilegal ditolak. Konfirmasi checklist OQ-05 (DEC-009) sebelum UAT M2. | — | — |
-| M2-06 | TODO | Task list/detail dan Kanban | M2-05 | Search/filter, URL detail/drawer, form/conflict states; drag memakai aksi backend, alternatif keyboard; refresh konsisten. | — | — |
-| M2-07 | TODO | Dashboard dan aktivitas awal | M2-03, M2-05 | Mine/team, counts/overdue/recent activities sesuai PRD; pagination; polling ≥60 detik hanya visible/online. | — | — |
-| M2-08 | TODO | Acceptance direct dan race tests | M2-06, M2-07 | Alvin dan Sultan create→start→done; forbidden API, stale version, retry timeout/same key, concurrent mutation, inbox dedup serta race assignment/deaktivasi lulus; OQ-05/OQ-10 terkonfirmasi sebelum UAT. | — | — |
-| M2-GATE | TODO | Acceptance milestone | Seluruh task M2 | Kedua PIC menjalankan direct completion; completion CHECK, permission/concurrency/idempotency, guard deaktivasi PIC dan assignment inbox tanpa push lulus; OQ-02/OQ-05/OQ-10 memiliki bukti keputusan. | — | — |
+| M2-01 | DONE | Schema task, child, history dan inbox awal | M1-GATE | Migration task/checklist/comments/links/activity serta inbox dan tabel pendukung sesuai kebutuhan writer; completion CHECK dasar, version/content_revision dan ledger idempotency diuji. Kolom/FK menuju tabel event/round/reminder ditunda sesuai PRD §13.5; inbox task-only. Konfirmasi OQ-02 (DEC-006) sebelum schema final. | Claude Code | 2026-12-30 WITA: db/migrations/00002_tasks.sql. PASS pnpm test:db: rantai kosong, upgrade M1→M2, CHECK completion, hak runtime. DEC-006 selesai. Migration diterapkan pada Neon preview. |
+| M2-02 | DONE | Policy, transaction dan idempotency task | M2-01 | Creator/PIC/admin override sesuai matrix; version/revision dan replay key aman; rollback audit/inbox serta SQL parameter diuji. | Claude Code | 2026-12-30 WITA: internal/tasks/policy.go, internal/command. PASS policy_test dan integrasi: matrix izin, override beralasan, replay key, rollback. |
+| M2-03 | DONE | Task CRUD, assignment, archive/restore dan guard PIC | M2-02 | Create/read/update/filter/pagination, PIC aktif, review OFF; archive flag; assignment inbox atomik, self-assignment tanpa inbox. Deaktivasi PIC task terbuka ditolak 409 ACTIVE_RESPONSIBILITIES; assignment-versus-deaktivasi diserialisasi melalui lock pengguna dan diuji. | Claude Code | 2026-12-30 WITA: internal/tasks/service.go, query.go; users/admin.go. PASS integrasi: filter, cursor, arsip, inbox atomik, 409 ACTIVE_RESPONSIBILITIES, race assignment-versus-deaktivasi; test gagal bila lock pengguna dilepas. |
+| M2-04 | VERIFY | Checklist, komentar dan links | M2-03 | Limits/reorder/URL tervalidasi; checklist/link memakai expected_version dan menaikkan task version/content_revision. Komentar append-only memakai Idempotency-Key dan izin, tanpa expected_version maupun kenaikan task version/content_revision; history terisi. Konfirmasi kebijakan komentar OQ-10 (DEC-010) sebelum UAT M2. | Claude Code | 2026-12-30 WITA: Checklist, link, dan komentar tersedia di API dan UI; PASS integrasi dan e2e. Menunggu DEC-010. |
+| M2-05 | VERIFY | Start, return dan direct completion | M2-04 | Hanya PIC; todo→in_progress→done; checklist selesai; completed_by/waktu server/method direct dan completion CHECK dasar; transisi ilegal ditolak. Konfirmasi checklist OQ-05 (DEC-009) sebelum UAT M2. | Claude Code | 2026-12-30 WITA: Start, return, complete tersedia di API dan UI; PASS integrasi dan e2e, termasuk checklist belum selesai ditolak. Menunggu DEC-009. |
+| M2-06 | DONE | Task list/detail dan Kanban | M2-05 | Search/filter, URL detail/drawer, form/conflict states; drag memakai aksi backend, alternatif keyboard; refresh konsisten. | Claude Code | 2026-12-30 WITA: apps/web/src/lib/features/tasks. PASS e2e lokal dan preview: filter URL, halaman detail, konflik versi dengan draft bertahan, drag, tombol keyboard, lebar 360/1440. |
+| M2-07 | DONE | Dashboard dan aktivitas awal | M2-03, M2-05 | Mine/team, counts/overdue/recent activities sesuai PRD; pagination; polling ≥60 detik hanya visible/online. | Claude Code | 2026-12-30 WITA: apps/web/src/lib/features/dashboard, lib/shared/poll.ts. PASS poll.test (60 detik, berhenti saat tersembunyi/offline) dan e2e hitungan Beranda. Beranda memuat 20 aktivitas terbaru; pagination tersedia di GET /activities. |
+| M2-08 | VERIFY | Acceptance direct dan race tests | M2-06, M2-07 | Alvin dan Sultan create→start→done; forbidden API, stale version, retry timeout/same key, concurrent mutation, inbox dedup serta race assignment/deaktivasi lulus; OQ-05/OQ-10 terkonfirmasi sebelum UAT. | Claude Code | 2026-12-30 WITA: PASS pnpm quality, test:db, test:e2e 14/14, check:security, audit, CI 1fe47e4 (4 job). Preview: e2e tugas 8/8 dan auth 4/6; dua test auth tidak diulang karena mengandalkan data awal kosong. Memakai akun contoh, bukan Sultan dan Alvin. Menunggu DEC-009/DEC-010. |
+| M2-GATE | VERIFY | Acceptance milestone | Seluruh task M2 | Kedua PIC menjalankan direct completion; completion CHECK, permission/concurrency/idempotency, guard deaktivasi PIC dan assignment inbox tanpa push lulus; OQ-02/OQ-05/OQ-10 memiliki bukti keputusan. | Claude Code | Bukti teknis pada M2-01–M2-08; DEC-006 selesai, DEC-009 dan DEC-010 belum dikonfirmasi. |
 
 ## M3 — Optional Review
 
@@ -235,7 +235,7 @@ Tidak ada bug implementasi atau blocker yang telah diverifikasi pada baseline. P
 | DEC-003 | TODO | Data | OQ-06: sumber/cakupan Hijriyah Indonesia dan fallback yang layak rilis | M4-04, M4-GATE, M7-07 | — | Putuskan pada gate M4; provenance/fixtures serta keterbatasan harus jelas. |
 | DEC-004 | TODO | Operasional | OQ-08: retensi, akses recovery, backup storage serta target RPO/RTO | M7-05, M7-06, M7-08 | — | Default PRD dikonfirmasi dan dibuktikan sebelum production. |
 | DEC-005 | TODO | Perangkat | OQ-07: matriks perangkat nyata untuk PWA/install/push | M6-06, M6-GATE | — | Putuskan sebelum M6 selesai; catat yang diuji dan yang belum dapat diverifikasi. |
-| DEC-006 | TODO | Produk | OQ-02: kecukupan satu PIC/reviewer per task dan satu PIC per event | M2-01, M2-GATE | — | Default satu; konfirmasi sebelum schema M2 final, tanpa menganggap revisi dokumen sebagai persetujuan. |
+| DEC-006 | DONE | Produk | OQ-02: kecukupan satu PIC/reviewer per task dan satu PIC per event | M2-01, M2-GATE | — | 2026-12-30 WITA: pemilik meminta M2 dikerjakan sampai selesai setelah rencana satu PIC dan satu reviewer per task serta satu PIC per event disampaikan. Sebelumnya: default satu; konfirmasi sebelum schema M2 final, tanpa menganggap revisi dokumen sebagai persetujuan. |
 | DEC-007 | TODO | Produk | OQ-03: penerima reminder dan jam default | M5-01, M5-06, M5-GATE | — | Default creator+PIC, 09.00 WITA; konfirmasi sebelum UAT M5. |
 | DEC-008 | TODO | Produk | OQ-04: creator boleh mematikan Requires Review dengan alasan/history | M3-05, M3-GATE | — | Default ya; PIC non-creator tidak boleh. Konfirmasi sebelum UAT M3. |
 | DEC-009 | TODO | Produk | OQ-05: checklist wajib selesai sebelum complete/submit, link tidak wajib | M2-05, M2-08, M2-GATE | — | Default semua checklist checked; konfirmasi sebelum UAT M2. |
@@ -264,5 +264,6 @@ Jika task dipecah, pertahankan ID induk dan gunakan suffix `M2-03a`/`M2-03b`, de
 | 2026-12-30 | M1-09 | CI pertama lulus pada empat job: VERIFY → DONE. DEC-002 mencatat permintaan tanpa biaya dan batas paket gratis. | Progres 9/53 (17,0%); M1 9/11 (81,8%); 0/7 gate. M1-10 menunggu akses dan izin deploy. |
 | 2026-12-30 | M1-05–M1-08 | Atas permintaan pemilik produk, panjang password minimal diubah dari 12 menjadi 6 pada PRD, kontrak, backend, dan UI. | ADR-010. PASS quality, test:db, dan test:e2e. Status dan progres tidak berubah. |
 | 2026-12-30 | M1-10, M1-11, M1-GATE | Atas izin pemilik, kedua project Vercel di-deploy: pembuka production tanpa env, lalu preview dengan Neon branch preview. Builder Go Vercel menolak impor internal/ dari adapter; diperbaiki dengan paket entry. DEC-001 ditutup. | PASS e2e dan probe keamanan pada preview; ADR-011–ADR-013. Progres 11/53 (20,8%); M1 11/11; 1/7 gate. Perangkat HP nyata dan screen reader belum diuji. Berikutnya M2-01. |
+| 2026-12-30 | M2-01–M2-08, M2-GATE | Claude Code menyelesaikan schema, API, dan UI task beserta Beranda, lalu memasangnya di preview. M2-01, M2-02, M2-03, M2-06, M2-07 → DONE; M2-04, M2-05, M2-08 dan gate → VERIFY; DEC-006 → DONE. | PASS quality, test:db, test:e2e, security, audit, CI, dan e2e preview; ADR-014. Progres 16/53 (30,2%); M2 5/8; 1/7 gate. Dataset 10.000 task (M7-03), HP nyata, dan screen reader belum diuji. Berikutnya konfirmasi DEC-009/DEC-010, lalu M3-01. |
 
 Tambahkan satu baris ringkas per perubahan bermakna; status terkini tetap di tabel task. Log tidak menggantikan bukti. Saat bug membuka kembali pekerjaan DONE, ubah task terdampak ke TODO/IN_PROGRESS/BLOCKED sesuai kondisi, tautkan BUG, hitung ulang ringkasan, dan buka kembali gate bila acceptance milestone tidak lagi terpenuhi. Gate yang dibuka kembali menahan milestone lanjutan sampai dampaknya dinilai.

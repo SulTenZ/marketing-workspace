@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: M1 selesai dan terbukti pada preview Vercel/Neon; belum ada production yang dapat dipakai. Web memuat login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: M1 selesai dan fitur M2 (task tanpa review) terpasang pada preview Vercel/Neon; belum ada production yang dapat dipakai. Web memuat Beranda, daftar/papan/detail tugas, login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API task, login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -15,7 +15,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 | [SKILL.md](SKILL.md) | Panduan workflow berulang untuk proyek ini |
 | [WORKFLOW.md](WORKFLOW.md) | Otonomi, izin, verifikasi, dan serah terima |
 
-Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1; status handler ada di TODO.
+Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1 dan M2; status handler ada di TODO.
 
 Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
