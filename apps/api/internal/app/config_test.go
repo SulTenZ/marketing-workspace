@@ -56,7 +56,7 @@ func TestConfigFailsClosed(t *testing.T) {
 		{"LOG_LEVEL", "private-value"}, {"LOG_LEVEL", ""},
 		{"VERCEL_ENV", "preview"}, {"VERCEL_ENV", ""},
 		{"DATABASE_URL", ""}, {"CSRF_SECRET", ""}, {"RATE_LIMIT_SECRET", "private-short"},
-		{"IDEMPOTENCY_SECRET", "synthetic-csrf-secret-0123456789abcdef"}, {"MONITORING_TOKEN", ""},
+		{"IDEMPOTENCY_SECRET", "synthetic-csrf-secret-0123456789abcdef"}, {"MONITORING_TOKEN", ""}, {"PROXY_SECRET", "private-short"},
 		{"PUSH_ENABLED", "true"}, {"CRON_ENABLED", "true"}, {"PUSH_ENABLED", ""},
 	}
 	for _, test := range cases {

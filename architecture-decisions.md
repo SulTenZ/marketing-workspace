@@ -155,3 +155,9 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal terhadap build p
 Tanggal: 30 Desember 2026 WITA. Status: keputusan pemilik produk; menggantikan minimal 12 pada ADR-006.
 
 Pemilik produk meminta minimal 6 karakter karena aplikasi hanya dipakai dua orang. Konsekuensinya, password pendek atau berpola lebih mudah ditebak, dan username dapat diketahui orang lain. Perlindungan yang tersisa: 5 percobaan per identifier dan 30 per IP tiap 15 menit, Argon2id, serta pesan gagal yang seragam. Batas ini tidak menolong bila hash database bocor. Tidak ada pemeriksaan pola atau daftar password umum.
+
+## ADR-011 — IP pengunjung melalui proxy
+
+Tanggal: 30 Desember 2026 WITA. Status: diuji lokal; perilaku header di Vercel dibuktikan pada M1-10.
+
+Vercel menimpa `X-Forwarded-For`/`X-Real-IP`, sehingga API hanya melihat IP server web dan batas 30 login per IP akan dipakai bersama. Server web mengirim IP pengunjung lewat `X-UM-Client-IP` beserta `PROXY_SECRET`; API mempercayainya hanya bila rahasia cocok. Header bernama sama dari browser dibuang oleh allowlist proxy. Ini menggantikan bagian IP klien pada ADR-007.

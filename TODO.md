@@ -45,7 +45,7 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M1-10 | Belum dimulai; deploy preview ke Vercel dan Neon | — | Menunggu login Vercel/Neon dan izin deploy dari pemilik; lihat DEC-002 |
+| M1-10 | Deploy pertama kedua project Vercel, lalu uji preview | Claude Code | Vercel mewajibkan deployment pertama berlabel Production; menunggu izin pemilik |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -72,7 +72,7 @@ Sumber: PRD §24 dan bagian domain terkait; AGENTS serta architecture berlaku pa
 | M1-07 | DONE | User management dan workspace settings | M1-06 | Supervisor membuat/mengubah/nonaktifkan akun, reset/role dan jam reminder; last-supervisor guard atomik, session revoke dan audit diuji. Guard tanggung jawab ditambahkan bersama domain: task M2, review M3, event M4. | Claude Code | 2026-12-30 WITA: internal/users (admin, handler), internal/platform/httpx/page.go. PASS pnpm quality dan pnpm test:db: izin Staff/password sementara/anonim, idempotency, version, last-supervisor bersamaan, revoke sesi, audit tanpa rahasia, pagination dan batas hari WITA. Lihat ADR-008. |
 | M1-08 | DONE | Shell UI dan auth screens | M1-06 | Login/change-password, sidebar desktop, nav mobile, settings/profile/users; dua sesi terpisah; 401/403 dan return path aman. | Claude Code | 2026-12-30 WITA: apps/web/src/routes, lib/features, lib/server/proxy.ts, e2e/auth.test.ts. PASS pnpm quality dan pnpm test:e2e pada build production: dua sesi beda peran, password sementara, return path aman, konflik versi, keyboard, 360 px dan 1440 px. Lihat ADR-009. Screen reader dan perangkat nyata belum diuji. |
 | M1-09 | DONE | CI dan test foundation | M1-01, M1-03, M1-04 | Scripts quality nyata, Svelte/TS/build, gofmt/vet/test, PostgreSQL integration, OpenAPI drift dan secret scan berjalan. | Claude Code | 2026-12-30 WITA: .github/workflows/ci.yml dan .gitleaks.toml ditulis; PASS lokal dan run GitHub pertama pada 491cef5: Quality, Database, Browser, Security. Branch protection belum diatur. |
-| M1-10 | TODO | Spike deployment dan pairing environment | M1-06, M1-09 | Dua project Vercel; nested Go routes/query/body, Cookie/Set-Cookie dan CSRF melalui proxy terbukti; preview DB/API terpisah, cron/push OFF. | — | — |
+| M1-10 | IN_PROGRESS | Spike deployment dan pairing environment | M1-06, M1-09 | Dua project Vercel; nested Go routes/query/body, Cookie/Set-Cookie dan CSRF melalui proxy terbukti; preview DB/API terpisah, cron/push OFF. | Claude Code | 2026-12-30 WITA: Neon project (Singapura, PostgreSQL 17) dengan branch preview terpisah sudah dimigrasi; login runtime terbukti bukan anggota neon_superuser, tanpa UPDATE audit dan tanpa DELETE users. Dua project Vercel dan env preview dibuat; belum ada deployment. |
 | M1-11 | TODO | Catat keputusan runtime dan biaya | M1-10 | ADR adapter/PWA/version/limits/pooling tersedia; paket bisnis dan kebutuhan cron diverifikasi, biaya/budget dicatat tanpa asumsi gratis. | — | — |
 | M1-GATE | TODO | Acceptance milestone | Seluruh task M1 | Dua sesi beda role; Go/Chi Vercel dan cookie/CSRF proxy terbukti; DB preview terpisah; reset/last-supervisor lulus; keputusan biaya tercatat. | — | — |
 

@@ -2,8 +2,10 @@ package app
 
 import (
 	"bytes"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -243,6 +245,29 @@ func TestLoginFailuresAreIndistinguishableAndLimited(t *testing.T) {
 	}
 	if !limited {
 		t.Fatal("batas IP tidak berlaku")
+	}
+}
+
+func TestClientIPNeedsProxySecret(t *testing.T) {
+	const secret = "synthetic-proxy-value-0123456789abcdef"
+	h := newHarness(t, func(v map[string]string) { v["PROXY_SECRET"] = secret })
+	attempt := func(ip, sent string) int {
+		return (&client{h: h}).do("POST", "/auth/login", `{"identifier":"x`+rand.Text()+`","password":"x"}`,
+			"X-UM-Client-IP", ip, "X-UM-Proxy-Secret", sent).status
+	}
+	for range 30 {
+		attempt("192.0.2.1", secret)
+	}
+	if attempt("192.0.2.1", secret) != 429 || attempt("192.0.2.2", secret) != 401 {
+		t.Fatal("batas IP tidak mengikuti pengunjung")
+	}
+	// Tanpa rahasia yang benar, header palsu tidak memberi jatah baru.
+	limited := false
+	for i := range 31 {
+		limited = attempt(fmt.Sprintf("198.51.100.%d", i), "salah") == 429
+	}
+	if !limited {
+		t.Fatal("IP palsu dipercaya")
 	}
 }
 

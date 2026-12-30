@@ -66,15 +66,16 @@ const status = await withPostgres(async ({ url, sql }) => {
         (gen_random_uuid(), 'staff', 'Staff Contoh', '${hash()}', 'staff', false);`);
     must('go', ['build', '-o', binary, './cmd/server'], api);
     const secret = () => randomBytes(32).toString('hex');
+    const PROXY_SECRET = secret();
     start(binary, [], api, {
       APP_ENV: 'development', APP_ORIGIN: origin, HTTP_ADDR: `127.0.0.1:${apiPort}`,
       DATABASE_URL: url('app_local', login), CSRF_SECRET: secret(), RATE_LIMIT_SECRET: secret(),
-      IDEMPOTENCY_SECRET: secret(), PUSH_ENABLED: 'false', CRON_ENABLED: 'false',
+      IDEMPOTENCY_SECRET: secret(), PROXY_SECRET, PUSH_ENABLED: 'false', CRON_ENABLED: 'false',
     });
     if (e2e) must('pnpm', ['build'], web);
     // exec langsung agar sinyal berhenti sampai ke Vite, bukan ke pnpm.
     start(process.execPath, ['node_modules/vite/bin/vite.js', ...(e2e ? ['preview'] : []),
-      '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], web, { API_ORIGIN: apiOrigin });
+      '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], web, { API_ORIGIN: apiOrigin, PROXY_SECRET });
     await Promise.all([reachable(origin), reachable(`${apiOrigin}/healthz`)]);
     if (!e2e) {
       console.log(`\nBuka ${origin}\nAkun contoh: supervisor atau staff, password: ${password}\nCtrl-C untuk berhenti.\n`);

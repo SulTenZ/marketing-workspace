@@ -20,6 +20,7 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 		RateLimitSecret: []byte(cfg.RateLimitSecret),
 		SecureCookie:    cfg.Environment != "development",
 		TrustRealIP:     cfg.OnVercel,
+		ProxySecret:     cfg.ProxySecret,
 	})
 
 	router.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {

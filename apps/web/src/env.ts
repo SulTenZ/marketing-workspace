@@ -13,5 +13,13 @@ export const variables = defineEnvVars({
 			}
 			return value;
 		}
+	},
+	PROXY_SECRET: {
+		description: 'Sama dengan PROXY_SECRET API; membuktikan IP pengunjung berasal dari web.',
+		schema: (value) => value || undefined
+	},
+	API_BYPASS_SECRET: {
+		description: 'Protection Bypass Vercel milik project API; hanya untuk preview.',
+		schema: (value) => value || undefined
 	}
 });

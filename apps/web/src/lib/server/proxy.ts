@@ -19,6 +19,8 @@ const RESPONSE_HEADERS = [
 export async function proxy(
 	request: Request,
 	apiOrigin: string | undefined,
+	/** Header milik server web; nilai kosong tidak dikirim. */
+	extra: Record<string, string | undefined> = {},
 	send: typeof fetch = fetch
 ): Promise<Response> {
 	if (!apiOrigin) return unavailable(503);
@@ -27,6 +29,9 @@ export async function proxy(
 	for (const name of REQUEST_HEADERS) {
 		const value = request.headers.get(name);
 		if (value !== null) headers.set(name, value);
+	}
+	for (const [name, value] of Object.entries(extra)) {
+		if (value) headers.set(name, value);
 	}
 	let upstream: Response;
 	try {

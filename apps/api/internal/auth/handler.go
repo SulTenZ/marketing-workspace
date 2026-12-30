@@ -133,9 +133,14 @@ func (s *Service) setCookie(w http.ResponseWriter, value string, maxAge int) {
 	})
 }
 
-// shortcut: di belakang proxy web, IP yang terlihat adalah IP proxy sehingga batas
-// 30/IP dipakai bersama; tinjau setelah perilaku header Vercel terbukti pada M1-10.
+// clientIP memakai IP dari proxy web hanya bila rahasianya cocok; tanpa itu semua
+// pengunjung web akan berbagi satu batas IP milik proxy.
 func (s *Service) clientIP(r *http.Request) string {
+	if s.opts.ProxySecret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("X-UM-Proxy-Secret")), []byte(s.opts.ProxySecret)) == 1 {
+		if ip := net.ParseIP(r.Header.Get("X-UM-Client-IP")); ip != nil {
+			return ip.String()
+		}
+	}
 	if s.opts.TrustRealIP {
 		if ip := net.ParseIP(r.Header.Get("X-Real-IP")); ip != nil {
 			return ip.String()

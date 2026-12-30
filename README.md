@@ -103,6 +103,8 @@ API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersed
 | HTTP_ADDR | Opsional; default 127.0.0.1:8080, wajib IP loopback dan port 0–65535. Port 0 untuk port lokal otomatis. Hanya launcher lokal yang menggunakannya; adapter tidak membuat listener. |
 | DATABASE_URL | Wajib: koneksi pooled dengan login runtime. Non-lokal wajib TLS. |
 | CSRF_SECRET / RATE_LIMIT_SECRET / IDEMPOTENCY_SECRET | Wajib: minimal 32 karakter dan saling berbeda. Mengganti CSRF_SECRET membuat semua sesi harus masuk ulang. |
+| PROXY_SECRET | Opsional, bernilai sama di web dan API, minimal 32 karakter. Tanpa nilai, batas login per IP dipakai bersama oleh semua pengunjung web. |
+| API_BYPASS_SECRET | Opsional, hanya server web pada preview: Protection Bypass Vercel milik project API. |
 | MONITORING_TOKEN | Opsional: bearer untuk `/readyz`, minimal 32 karakter. Tanpa nilai, `/readyz` selalu 401. |
 | API_ORIGIN | Hanya server web, wajib: origin backend tanpa path; HTTPS kecuali loopback. Tanpa nilai, `/api/v1` menjawab 503. |
 | REQUEST_TIMEOUT | Opsional; default 10s, rentang 1s–30s |

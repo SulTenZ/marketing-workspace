@@ -28,6 +28,7 @@ type Config struct {
 	RateLimitSecret   string
 	IdempotencySecret string
 	MonitoringToken   string
+	ProxySecret       string
 }
 
 // ConfigError hanya menyimpan nama field; nilai environment tidak masuk error/log.
@@ -56,6 +57,12 @@ func LoadConfig(lookup Lookup) (Config, error) {
 			return Config{}, &ConfigError{Field: "MONITORING_TOKEN"}
 		}
 		cfg.MonitoringToken = token
+	}
+	if secret, ok := lookup("PROXY_SECRET"); ok {
+		if len(secret) < minSecretBytes {
+			return Config{}, &ConfigError{Field: "PROXY_SECRET"}
+		}
+		cfg.ProxySecret = secret
 	}
 	if addr, ok := lookup("HTTP_ADDR"); ok {
 		cfg.HTTPAddr = addr

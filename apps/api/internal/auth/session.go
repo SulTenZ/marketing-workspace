@@ -31,6 +31,8 @@ type Options struct {
 	SecureCookie    bool
 	// TrustRealIP hanya benar bila platform selalu menimpa header X-Real-IP.
 	TrustRealIP bool
+	// ProxySecret membuktikan X-UM-Client-IP berasal dari proxy web. Kosong: diabaikan.
+	ProxySecret string
 }
 
 type Service struct {
