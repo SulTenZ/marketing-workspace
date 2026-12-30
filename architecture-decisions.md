@@ -135,3 +135,17 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lok
 **Audit.** Entri akun memuat username, nama, role, status, dan ada/tidaknya email; nilai email, password, dan hash tidak dicatat.
 
 **Batas.** 20 mutasi admin per actor per 15 menit, termasuk replay. Nilai ini default implementasi karena PRD hanya meminta batas yang lebih ketat.
+
+## ADR-009 — Web, proxy, dan CI M1-08/M1-09
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal terhadap build production; proxy di Vercel dibuktikan pada M1-10.
+
+**Tanpa SSR.** Semua halaman bergantung pada sesi, sehingga server web hanya mengirim kerangka kosong. Data pengguna tidak pernah dirender atau di-cache di server web, dan state sesi tidak dapat terbagi antar-request.
+
+**Proxy SvelteKit, bukan rewrite Vercel.** Route `/api/v1/[...path]` meneruskan request ke `API_ORIGIN` environment itu. Rewrite di vercel.json bernilai tetap sehingga mudah memasangkan preview ke backend yang salah. Header dibatasi allowlist; header IP dari browser tidak diteruskan.
+
+**CSP.** `script-src 'self'` dengan nonce SvelteKit; `style-src` masih mengizinkan inline karena toast dan dialog membutuhkannya.
+
+**Dependency.** bits-ui (primitive dialog shadcn-svelte), @internationalized/date (peer bits-ui), @lucide/svelte, svelte-sonner, dan @playwright/test. mode-watcher tidak dipakai karena aplikasi hanya light mode.
+
+**CI.** Empat job paralel memakai script yang sama dengan lokal. Action dikunci ke commit SHA. Gitleaks memeriksa seluruh riwayat; pengecualian hanya untuk tiga nilai palsu pada test Go.

@@ -11,7 +11,9 @@ const TOKEN_PATHS = ['/auth/login', '/auth/me', '/auth/change-password'];
  * Token CSRF hidup di closure, bukan variabel modul: buat client di browser, atau
  * per request bila di server, agar token tidak terbagi antar pengguna saat SSR.
  */
-export function createApiClient(options: { origin?: string; fetch?: typeof fetch } = {}) {
+export function createApiClient(
+	options: { origin?: string; fetch?: typeof fetch; onSessionExpired?: () => void } = {}
+) {
 	let csrfToken: string | null = null;
 
 	const middleware: Middleware = {
@@ -24,7 +26,10 @@ export function createApiClient(options: { origin?: string; fetch?: typeof fetch
 		async onResponse({ response, schemaPath }) {
 			if (!response.ok) {
 				const error = await toApiError(response);
-				if (error.isSessionExpired) csrfToken = null;
+				if (error.isSessionExpired) {
+					csrfToken = null;
+					options.onSessionExpired?.();
+				}
 				throw error;
 			}
 			if (schemaPath === '/auth/logout') csrfToken = null;

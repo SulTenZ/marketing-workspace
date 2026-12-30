@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-07 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-08 tersedia. Web memuat login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -36,6 +36,17 @@ Node 24.24.0 memuat perbaikan [rilis keamanan resmi Desember 2026](https://nodej
 
 Pin runtime ada di .nvmrc, .node-version, .go-version dan engines package.json. Dependency frontend memakai versi exact dan pnpm-lock.yaml; Go memakai go.mod/go.sum. Gunakan pnpm, bukan lockfile dari package manager lain.
 
+## Mencoba aplikasi dengan cepat
+
+Dengan Docker menyala dan toolchain aktif (lihat bagian berikut):
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev:stack
+```
+
+Perintah ini membuat PostgreSQL sekali pakai, menjalankan API dan web, lalu mencetak alamat beserta akun contoh. Ctrl-C menghentikan semuanya dan **menghapus seluruh data**.
+
 ## Menjalankan lokal
 
 Pasang Node 24.24.0 melalui version manager pilihan (misalnya `nvm install` lalu `nvm use` dari root), pnpm 11.10.0, serta Go 1.27.5 dari [distribusi resmi Go](https://go.dev/dl/). Pada mesin sesi implementasi, Node dan Go juga sudah diekstrak ke .tools/ dari archive resmi dengan checksum SHA-256 terverifikasi. Folder ini diabaikan Git dan tidak ikut clone.
@@ -61,7 +72,7 @@ pnpm check:tooling
 Terminal pertama menjalankan web:
 
 ```sh
-pnpm dev:web --strictPort
+API_ORIGIN=http://127.0.0.1:8080 pnpm dev:web --strictPort
 ```
 
 Buka http://127.0.0.1:5173/. Pada terminal kedua, aktifkan toolchain yang sama, lalu isi konfigurasi development secara eksplisit sebelum menjalankan API:
@@ -78,7 +89,7 @@ export CRON_ENABLED=false
 pnpm dev:api
 ```
 
-API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Endpoint yang tersedia: `/healthz`, `/readyz`, `/api/v1/auth/*`, `/api/v1/users`, dan `/api/v1/admin/*`; endpoint lain mengikuti TODO. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
+API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Endpoint yang tersedia: `/healthz`, `/readyz`, `/api/v1/auth/*`, `/api/v1/users`, dan `/api/v1/admin/*`; endpoint lain mengikuti TODO. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan test browser memerlukan izin loopback.
 
 ## Konfigurasi HTTP M1-02
 
@@ -93,6 +104,7 @@ API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersed
 | DATABASE_URL | Wajib: koneksi pooled dengan login runtime. Non-lokal wajib TLS. |
 | CSRF_SECRET / RATE_LIMIT_SECRET / IDEMPOTENCY_SECRET | Wajib: minimal 32 karakter dan saling berbeda. Mengganti CSRF_SECRET membuat semua sesi harus masuk ulang. |
 | MONITORING_TOKEN | Opsional: bearer untuk `/readyz`, minimal 32 karakter. Tanpa nilai, `/readyz` selalu 401. |
+| API_ORIGIN | Hanya server web, wajib: origin backend tanpa path; HTTPS kecuali loopback. Tanpa nilai, `/api/v1` menjawab 503. |
 | REQUEST_TIMEOUT | Opsional; default 10s, rentang 1s–30s |
 | LOG_LEVEL | Opsional; default info; debug/info/warn/error |
 | PUSH_ENABLED / CRON_ENABLED | Belum diimplementasikan: tidak diisi atau false. true, kosong, dan nilai lain ditolak pada M1-02, termasuk production. |
@@ -161,12 +173,14 @@ Frontend memanggil API hanya melalui `createApiClient` di `apps/web/src/lib/api/
 | `pnpm test:db` | Seluruh test Go termasuk integrasi migration, constraint, lock, hak role dan bootstrap pada PostgreSQL sekali pakai (Docker) |
 | `pnpm db:status` / `pnpm db:migrate` | Melihat / menerapkan migration ke `DATABASE_DIRECT_URL` |
 | `pnpm db:bootstrap` | Membuat Supervisor pertama pada `DATABASE_URL` |
-| `pnpm test:smoke` | Memeriksa SSR web, API JSON/request ID/no-store dan penolakan Origin, ketika kedua server lokal berjalan |
+| `pnpm dev:stack` | Aplikasi lengkap dengan database dan akun contoh sekali pakai (Docker) |
+| `pnpm test:e2e` | Playwright terhadap build production di port 15173/18080 (Docker, Chrome) |
+| `pnpm check:security` | govulncheck dan pemindaian rahasia pada seluruh riwayat Git |
 | `pnpm audit --audit-level high` | Memeriksa advisory dependency frontend pada registry |
 
 Go kini memiliki test config, boundary HTTP, adapter, dan launcher: empty-router 404, error/Origin, header/cookie forwarding fixture, redaksi, panic/partial response, timeout/cancellation/late write, body limit/UTF-8/unknown fields serta request ID konkuren. Jalankan `go test -race ./...` dari apps/api untuk race detector. Test tersebut tidak memakai database; test database dijalankan terpisah lewat `pnpm test:db`.
 
-Vitest menguji client API (CSRF, error, jaringan); test bisnis dan komponen belum ada. Test foundation/smoke ini belum membuktikan permission/auth/transaction atau readiness cloud; test bisnis ditambahkan bersama domain terkait. Svelte autofixer tidak tersedia pada sesi ini; compiler/svelte-check dipakai sebagai pemeriksaan alternatif.
+Vitest menguji client API, proxy, dan return path; Playwright menguji alur login dan administrasi. CI (`.github/workflows/ci.yml`) menjalankan quality, test database, test browser, dan pemeriksaan keamanan pada setiap push ke main dan pull request. Svelte autofixer tidak tersedia; svelte-check dipakai sebagai alternatif.
 
 Visual halaman fondasi diperiksa pada Chrome desktop. Sesi browser otomatis mencatat warning hydration pada favicon yang berubah menjadi SVG dengan atribut `data-codex-favicon-badge`; markup tersebut tidak berasal dari source proyek. Pemeriksaan ini bukan klaim runtime browser tanpa warning atau uji mobile; verifikasi kembali tanpa modifikasi favicon dari tooling saat menguji UI/auth berikutnya.
 

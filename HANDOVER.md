@@ -53,7 +53,7 @@ APP_ENV=development APP_ORIGIN=http://127.0.0.1:5173 \
   PUSH_ENABLED=false CRON_ENABLED=false pnpm dev:api
 ```
 
-Jalankan `pnpm test:smoke` ketika web di `127.0.0.1:5173` dan API di `127.0.0.1:8080` hidup. Launcher membaca environment proses. [.env.example](.env.example) adalah referensi placeholder. Pada baseline M1-02, GET `/` API diharapkan mengembalikan JSON 404 `NOT_FOUND` dengan `X-Request-ID` yang cocok dengan `error.request_id`. Request POST tanpa Origin yang cocok diharapkan 403.
+(Digantikan `pnpm test:e2e` sejak M1-08.) Jalankan `pnpm test:smoke` ketika web di `127.0.0.1:5173` dan API di `127.0.0.1:8080` hidup. Launcher membaca environment proses. [.env.example](.env.example) adalah referensi placeholder. Pada baseline M1-02, GET `/` API diharapkan mengembalikan JSON 404 `NOT_FOUND` dengan `X-Request-ID` yang cocok dengan `error.request_id`. Request POST tanpa Origin yang cocok diharapkan 403.
 
 **Bukti historis M1-02:** `pnpm quality`, `pnpm check:api`, `pnpm build:api`, Go race detector pada empat package, dan smoke lokal tercatat lulus di TODO. Vitest masih mengizinkan nol test file. Verifikasi tersebut mencakup fondasi HTTP, dan pengujian database/auth belum dijalankan. Checks tidak diulang saat membuat dokumen handover ini.
 

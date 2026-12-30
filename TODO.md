@@ -32,20 +32,20 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 
 | Milestone | Status | Selesai/Total | Progres | Gate |
 |---|---|---|---|---|
-| M1 — Foundation, database, auth | IN_PROGRESS | 7/11 | 63,6% | M1-GATE: TODO |
+| M1 — Foundation, database, auth | IN_PROGRESS | 8/11 | 72,7% | M1-GATE: TODO |
 | M2 — Task & Direct Completion | TODO | 0/8 | 0% | M2-GATE: TODO |
 | M3 — Optional Review | TODO | 0/8 | 0% | M3-GATE: TODO |
 | M4 — Marketing & Dual Calendar | TODO | 0/6 | 0% | M4-GATE: TODO |
 | M5 — Event Reminder | TODO | 0/6 | 0% | M5-GATE: TODO |
 | M6 — PWA & Push | TODO | 0/6 | 0% | M6-GATE: TODO |
 | M7 — Hardening & Production | TODO | 0/8 | 0% | M7-GATE: TODO |
-| **Total implementasi** | **IN_PROGRESS** | **7/53** | **13,2%** | **0/7 gate selesai** |
+| **Total implementasi** | **IN_PROGRESS** | **8/53** | **15,1%** | **0/7 gate selesai** |
 
 ## Fokus sesi berikutnya
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M1-08 | Belum dimulai; shell UI dan layar auth | — | Tidak ada; uji database memerlukan Docker |
+| M1-09 | CI ditulis; menunggu hasil run pertama di GitHub | — | Tidak ada; uji database memerlukan Docker |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -70,8 +70,8 @@ Sumber: PRD §24 dan bagian domain terkait; AGENTS serta architecture berlaku pa
 | M1-05 | DONE | Bootstrap dan password | M1-03 | CLI bootstrap sekali jalan, Argon2id terukur, temporary password wajib diganti; tidak ada registrasi publik. | Claude Code | 2026-12-30 WITA: apps/api/cmd/bootstrap, internal/auth/password.go, internal/users. PASS pnpm quality, pnpm test:db (bootstrap bersamaan, rollback, audit tanpa rahasia), uji terminal nyata, govulncheck; Argon2id sekitar 17 ms pada Apple M4. Lihat ADR-006. Pembatasan akses sebelum password diganti ditegakkan pada M1-06; Neon dan waktu hash di Vercel belum diuji (M1-10). |
 | M1-06 | DONE | Session, login/logout dan CSRF | M1-04, M1-05 | Token hash, secure cookie, expiry/rotation/revoke, Origin dan CSRF multi-tab diuji; rate limit durable. | Claude Code | 2026-12-30 WITA: internal/auth (session, ratelimit, handler), internal/app/routes.go. PASS pnpm quality dan pnpm test:db: hash token, cookie, idle/absolute expiry, rotasi/revoke, Origin, CSRF multi-tab, batas 5 percobaan paralel, batas IP. Lihat ADR-007. IP klien di belakang proxy Vercel dibuktikan pada M1-10. |
 | M1-07 | DONE | User management dan workspace settings | M1-06 | Supervisor membuat/mengubah/nonaktifkan akun, reset/role dan jam reminder; last-supervisor guard atomik, session revoke dan audit diuji. Guard tanggung jawab ditambahkan bersama domain: task M2, review M3, event M4. | Claude Code | 2026-12-30 WITA: internal/users (admin, handler), internal/platform/httpx/page.go. PASS pnpm quality dan pnpm test:db: izin Staff/password sementara/anonim, idempotency, version, last-supervisor bersamaan, revoke sesi, audit tanpa rahasia, pagination dan batas hari WITA. Lihat ADR-008. |
-| M1-08 | TODO | Shell UI dan auth screens | M1-06 | Login/change-password, sidebar desktop, nav mobile, settings/profile/users; dua sesi terpisah; 401/403 dan return path aman. | — | — |
-| M1-09 | TODO | CI dan test foundation | M1-01, M1-03, M1-04 | Scripts quality nyata, Svelte/TS/build, gofmt/vet/test, PostgreSQL integration, OpenAPI drift dan secret scan berjalan. | — | — |
+| M1-08 | DONE | Shell UI dan auth screens | M1-06 | Login/change-password, sidebar desktop, nav mobile, settings/profile/users; dua sesi terpisah; 401/403 dan return path aman. | Claude Code | 2026-12-30 WITA: apps/web/src/routes, lib/features, lib/server/proxy.ts, e2e/auth.test.ts. PASS pnpm quality dan pnpm test:e2e pada build production: dua sesi beda peran, password sementara, return path aman, konflik versi, keyboard, 360 px dan 1440 px. Lihat ADR-009. Screen reader dan perangkat nyata belum diuji. |
+| M1-09 | VERIFY | CI dan test foundation | M1-01, M1-03, M1-04 | Scripts quality nyata, Svelte/TS/build, gofmt/vet/test, PostgreSQL integration, OpenAPI drift dan secret scan berjalan. | Claude Code | 2026-12-30 WITA: .github/workflows/ci.yml dan .gitleaks.toml ditulis; semua command lulus lokal, menunggu run GitHub. |
 | M1-10 | TODO | Spike deployment dan pairing environment | M1-06, M1-09 | Dua project Vercel; nested Go routes/query/body, Cookie/Set-Cookie dan CSRF melalui proxy terbukti; preview DB/API terpisah, cron/push OFF. | — | — |
 | M1-11 | TODO | Catat keputusan runtime dan biaya | M1-10 | ADR adapter/PWA/version/limits/pooling tersedia; paket bisnis dan kebutuhan cron diverifikasi, biaya/budget dicatat tanpa asumsi gratis. | — | — |
 | M1-GATE | TODO | Acceptance milestone | Seluruh task M1 | Dua sesi beda role; Go/Chi Vercel dan cookie/CSRF proxy terbukti; DB preview terpisah; reset/last-supervisor lulus; keputusan biaya tercatat. | — | — |
@@ -260,5 +260,6 @@ Jika task dipecah, pertahankan ID induk dan gunakan suffix `M2-03a`/`M2-03b`, de
 | 2026-12-30 | M1-05 | Claude Code menyelesaikan bootstrap Supervisor dan password Argon2id: TODO → IN_PROGRESS → DONE. | PASS quality, test:db, uji terminal dan govulncheck; ADR-006. Progres 5/53 (9,4%); M1 5/11 (45,5%); 0/7 gate. Berikutnya M1-06. |
 | 2026-12-30 | M1-06 | Claude Code menyelesaikan session, login/logout, ganti password, CSRF dan rate limit: TODO → IN_PROGRESS → DONE. | PASS quality dan test:db; ADR-007. Progres 6/53 (11,3%); M1 6/11 (54,5%); 0/7 gate. Berikutnya M1-07. |
 | 2026-12-30 | M1-07 | Claude Code menyelesaikan kelola akun, reset password, pengaturan dan audit administrasi: TODO → IN_PROGRESS → DONE. | PASS quality dan test:db; ADR-008. Progres 7/53 (13,2%); M1 7/11 (63,6%); 0/7 gate. Berikutnya M1-08. |
+| 2026-12-30 | M1-08 | Claude Code menyelesaikan login, ganti password, shell desktop/mobile, profil, pengguna dan pengaturan: TODO → IN_PROGRESS → DONE. M1-09 → VERIFY. | PASS quality dan test:e2e; ADR-009. Progres 8/53 (15,1%); M1 8/11 (72,7%); 0/7 gate. |
 
 Tambahkan satu baris ringkas per perubahan bermakna; status terkini tetap di tabel task. Log tidak menggantikan bukti. Saat bug membuka kembali pekerjaan DONE, ubah task terdampak ke TODO/IN_PROGRESS/BLOCKED sesuai kondisi, tautkan BUG, hitung ulang ringkasan, dan buka kembali gate bila acceptance milestone tidak lagi terpenuhi. Gate yang dibuka kembali menahan milestone lanjutan sampai dampaknya dinilai.
