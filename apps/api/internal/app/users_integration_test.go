@@ -77,7 +77,7 @@ func TestCreateUserIsIdempotentAndForcesPasswordChange(t *testing.T) {
 	if out := admin.mutate("POST", "/admin/users", strings.Replace(newUser, `"baru"`, `"BARU"`, 1)).want(t, 409, "IDENTIFIER_TAKEN"); out.Error.Fields["username"] == "" {
 		t.Fatal(out.body)
 	}
-	if out := admin.mutate("POST", "/admin/users", `{"username":"a@b","email":"x","display_name":" ","role":"owner","temporary_password":"pendek"}`).want(t, 422, "VALIDATION_FAILED"); len(out.Error.Fields) != 5 {
+	if out := admin.mutate("POST", "/admin/users", `{"username":"a@b","email":"x","display_name":" ","role":"owner","temporary_password":"lima5"}`).want(t, 422, "VALIDATION_FAILED"); len(out.Error.Fields) != 5 {
 		t.Fatal(out.body)
 	}
 	admin.do("POST", "/admin/users", newUser).want(t, 422, "VALIDATION_FAILED")

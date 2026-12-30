@@ -47,7 +47,7 @@ func run(ctx context.Context, args []string, url string, read func(prompt string
 	target := pool.Config().ConnConfig
 	fmt.Fprintf(out, "Target: %s:%d/%s\n", target.Host, target.Port, target.Database)
 
-	password, err := read("Password sementara (12-128 karakter): ")
+	password, err := read("Password sementara (6-128 karakter): ")
 	if err != nil {
 		return err
 	}

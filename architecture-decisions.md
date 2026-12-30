@@ -149,3 +149,9 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji lokal terhadap build p
 **Dependency.** bits-ui (primitive dialog shadcn-svelte), @internationalized/date (peer bits-ui), @lucide/svelte, svelte-sonner, dan @playwright/test. mode-watcher tidak dipakai karena aplikasi hanya light mode.
 
 **CI.** Empat job paralel memakai script yang sama dengan lokal. Action dikunci ke commit SHA. Gitleaks memeriksa seluruh riwayat; pengecualian hanya untuk tiga nilai palsu pada test Go.
+
+## ADR-010 — Panjang password minimal 6
+
+Tanggal: 30 Desember 2026 WITA. Status: keputusan pemilik produk; menggantikan minimal 12 pada ADR-006.
+
+Pemilik produk meminta minimal 6 karakter karena aplikasi hanya dipakai dua orang. Konsekuensinya, password pendek atau berpola lebih mudah ditebak, dan username dapat diketahui orang lain. Perlindungan yang tersisa: 5 percobaan per identifier dan 30 per IP tiap 15 menit, Argon2id, serta pesan gagal yang seragam. Batas ini tidak menolong bila hash database bocor. Tidak ada pemeriksaan pola atau daftar password umum.

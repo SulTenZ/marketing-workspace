@@ -707,7 +707,7 @@ Endpoint subscription divalidasi HTTPS, host push provider yang didukung melalui
 
 Tidak ada public registration. Bootstrap Supervisor pertama melalui CLI sekali jalan dengan password dari input aman; jangan commit kredensial atau menyediakan endpoint bootstrap publik. Bootstrap hanya berhasil jika belum ada akun; gunakan transaksi/lock untuk mencegah dua bootstrap bersamaan. Akun Alvin dibuat oleh Supervisor.
 
-Password default minimal 12 karakter, maksimal 128 Unicode code points dengan batas byte request; izinkan passphrase/spasi dan jangan truncate. Gunakan Argon2id dengan salt acak per password dan parameter tersimpan pada hash. Baseline minimum mengikuti OWASP (19 MiB, dua iterasi, parallelism satu), lalu benchmark pada runtime target [S8]. Jangan mencatat password, hash, cookie, CSRF token, VAPID private key, atau subscription keys ke log.
+Password minimal 6 karakter (keputusan pemilik produk 30 Desember 2026, sebelumnya 12), maksimal 128 Unicode code points dengan batas byte request; izinkan passphrase/spasi dan jangan truncate. Gunakan Argon2id dengan salt acak per password dan parameter tersimpan pada hash. Baseline minimum mengikuti OWASP (19 MiB, dua iterasi, parallelism satu), lalu benchmark pada runtime target [S8]. Jangan mencatat password, hash, cookie, CSRF token, VAPID private key, atau subscription keys ke log.
 
 Login menggunakan lookup identifier case-insensitive. Pesan kegagalan sama untuk akun tidak ada, salah password, atau nonaktif. Jalankan dummy hash verification pada identifier tidak ditemukan untuk mengurangi perbedaan timing. Temporary password wajib diganti pada login pertama; sebelum itu hanya auth/me, change-password, logout tersedia.
 

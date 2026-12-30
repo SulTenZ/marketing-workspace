@@ -137,7 +137,7 @@ func (s *Service) Login(ctx context.Context, ip, identifier, password, previousT
 func (s *Service) ChangePassword(ctx context.Context, current *Session, oldPassword, newPassword string) (*Session, error) {
 	hash, err := HashPassword(newPassword)
 	if errors.Is(err, ErrPasswordLength) {
-		return nil, httpx.Invalid(map[string]string{"new_password": "Password harus 12 sampai 128 karakter."})
+		return nil, httpx.Invalid(map[string]string{"new_password": "Password harus 6 sampai 128 karakter."})
 	} else if err != nil {
 		return nil, err
 	}

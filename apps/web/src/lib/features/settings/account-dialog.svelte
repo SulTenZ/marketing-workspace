@@ -115,7 +115,7 @@
 			label="Password sementara"
 			type="password"
 			autocomplete="new-password"
-			hint="Minimal 12 karakter. Sampaikan langsung ke pengguna."
+			hint="Minimal 6 karakter. Sampaikan langsung ke pengguna."
 			bind:value={draft.password}
 			error={errors.temporary_password}
 		/>

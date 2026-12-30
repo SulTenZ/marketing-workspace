@@ -24,13 +24,13 @@ const (
 )
 
 var (
-	ErrPasswordLength = errors.New("password harus 12 sampai 128 karakter")
+	ErrPasswordLength = errors.New("password harus 6 sampai 128 karakter")
 	errInvalidHash    = errors.New("format hash password tidak dikenal")
 )
 
 // HashPassword memvalidasi panjang agar tidak ada jalur penyimpanan yang melewatinya.
 func HashPassword(password string) (string, error) {
-	if n := utf8.RuneCountInString(password); !utf8.ValidString(password) || n < 12 || n > 128 {
+	if n := utf8.RuneCountInString(password); !utf8.ValidString(password) || n < 6 || n > 128 {
 		return "", ErrPasswordLength
 	}
 	salt := make([]byte, saltBytes)

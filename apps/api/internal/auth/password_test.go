@@ -31,9 +31,9 @@ func TestPasswordRoundTrip(t *testing.T) {
 
 func TestPasswordLengthCountsCodePointsWithoutTruncation(t *testing.T) {
 	for password, valid := range map[string]bool{
-		strings.Repeat("a", 11): false, strings.Repeat("a", 12): true,
-		strings.Repeat("🔑", 11): false, strings.Repeat("🔑", 128): true,
-		strings.Repeat("a", 129): false, strings.Repeat("a", 12) + "\xff": false,
+		strings.Repeat("a", 5): false, strings.Repeat("a", 6): true,
+		strings.Repeat("🔑", 5): false, strings.Repeat("🔑", 128): true,
+		strings.Repeat("a", 129): false, strings.Repeat("a", 6) + "\xff": false,
 	} {
 		if _, err := HashPassword(password); (err == nil) != valid || (err != nil && !errors.Is(err, ErrPasswordLength)) {
 			t.Errorf("%d byte: got %v, valid=%v", len(password), err, valid)

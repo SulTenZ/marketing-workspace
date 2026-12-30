@@ -278,7 +278,7 @@ func TestChangePasswordRotatesEverySession(t *testing.T) {
 	if out := a.do("POST", path, `{"current_password":"salah","new_password":"`+next+`"}`).want(t, 422, "VALIDATION_FAILED"); out.Error.Fields["current_password"] == "" {
 		t.Fatal(out.body)
 	}
-	a.do("POST", path, `{"current_password":"`+testPassword+`","new_password":"pendek"}`).want(t, 422, "VALIDATION_FAILED")
+	a.do("POST", path, `{"current_password":"`+testPassword+`","new_password":"lima5"}`).want(t, 422, "VALIDATION_FAILED")
 	a.do("POST", path, `{"current_password":"`+testPassword+`","new_password":"`+testPassword+`"}`).want(t, 422, "VALIDATION_FAILED")
 
 	old := *a

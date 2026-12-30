@@ -470,7 +470,7 @@ components:
     NewPassword:
       type: string
       format: password
-      minLength: 12
+      minLength: 6
       maxLength: 128
       description: Dihitung dalam Unicode code point; spasi diperbolehkan dan tidak dipotong.
     LocalTime:

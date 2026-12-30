@@ -52,9 +52,9 @@ test('dua peran berjalan bersamaan; akun baru wajib mengganti password', async (
 	const dialog = supervisor.getByRole('dialog');
 	await dialog.getByLabel('Nama tampilan').fill('Pengguna Baru');
 	await dialog.getByLabel('Username').fill('staff');
-	await dialog.getByLabel('Password sementara').fill('pendek');
+	await dialog.getByLabel('Password sementara').fill('lima5');
 	await dialog.getByRole('button', { name: 'Buat akun' }).click();
-	await expect(dialog.getByText('Password harus 12 sampai 128 karakter.')).toBeVisible();
+	await expect(dialog.getByText('Password harus 6 sampai 128 karakter.')).toBeVisible();
 	await dialog.getByLabel('Password sementara').fill('sementara sekali');
 	await dialog.getByRole('button', { name: 'Buat akun' }).click();
 	await expect(dialog.getByText('Sudah dipakai akun lain.')).toBeVisible();

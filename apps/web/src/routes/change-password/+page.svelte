@@ -54,7 +54,7 @@
 				label="Password baru"
 				type="password"
 				autocomplete="new-password"
-				hint="Minimal 12 karakter. Gabungan beberapa kata lebih mudah diingat."
+				hint="Minimal 6 karakter. Gabungan beberapa kata lebih mudah diingat."
 				bind:value={next}
 				error={form.error?.fields.new_password}
 			/>

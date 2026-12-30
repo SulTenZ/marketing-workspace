@@ -37,7 +37,7 @@ func TestRunRejectsBadInputBeforeDatabase(t *testing.T) {
 		"password argumen": {append(valid, "-password", secret), local, answers(), "pemakaian"},
 		"tanpa username":   {nil, local, answers(), "username"},
 		"tanpa URL":        {valid, "", answers(), "DATABASE_URL"},
-		"terlalu pendek":   {valid, local, answers("pendek"), "12 sampai 128"},
+		"terlalu pendek":   {valid, local, answers("lima5"), "6 sampai 128"},
 		"tidak sama":       {valid, local, answers(secret, secret+"x"), "tidak sama"},
 	} {
 		t.Run(name, func(t *testing.T) {
