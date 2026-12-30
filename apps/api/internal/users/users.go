@@ -2,6 +2,7 @@
 package users
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -32,16 +33,29 @@ type Profile struct {
 }
 
 func (p Profile) Validate() error {
-	if !utf8.ValidString(p.Username) || !usernamePattern.MatchString(p.Username) {
+	return cmp.Or(checkUsername(p.Username), checkDisplayName(p.DisplayName), checkEmail(p.Email))
+}
+
+func checkUsername(value string) error {
+	if !utf8.ValidString(value) || !usernamePattern.MatchString(value) {
 		return ErrUsername
 	}
-	if n := utf8.RuneCountInString(p.DisplayName); !utf8.ValidString(p.DisplayName) || strings.TrimSpace(p.DisplayName) == "" || n > 100 {
+	return nil
+}
+
+func checkDisplayName(value string) error {
+	if !utf8.ValidString(value) || strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 100 {
 		return ErrDisplayName
 	}
-	if p.Email != "" {
-		if address, err := mail.ParseAddress(p.Email); err != nil || address.Address != p.Email || len(p.Email) > 254 {
-			return ErrEmail
-		}
+	return nil
+}
+
+func checkEmail(value string) error {
+	if value == "" {
+		return nil
+	}
+	if address, err := mail.ParseAddress(value); err != nil || address.Address != value || len(value) > 254 {
+		return ErrEmail
 	}
 	return nil
 }

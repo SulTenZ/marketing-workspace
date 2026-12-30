@@ -123,3 +123,15 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lok
 **IP klien.** `X-Real-IP` hanya dipercaya bila `VERCEL_ENV` tersedia. Di belakang proxy web, semua pengguna mungkin terlihat dari IP proxy; diputuskan setelah perilaku header terbukti pada M1-10.
 
 **Error.** Access log 5xx membawa `cause` berupa SQLSTATE atau jenis error, tanpa pesan. Request yang dibatalkan klien tidak lagi tercatat sebagai error server.
+
+## ADR-008 — Administrasi akun M1-07
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 lokal.
+
+**Lock.** Semua mutasi admin antre pada baris `workspace_settings`, lalu memeriksa ulang bahwa actor masih Supervisor aktif. Ini cukup untuk satu tim kecil dan membuat guard Supervisor terakhir, pemeriksaan replay, serta perubahan data berada dalam satu urutan.
+
+**Idempotency.** Key dan fingerprint HMAC disimpan pada entri audit mutasi itu. Replay mengembalikan keadaan resource terkini, bukan salinan respons lama. Mutasi yang gagal tidak menyimpan key, sehingga boleh diulang dengan key yang sama.
+
+**Audit.** Entri akun memuat username, nama, role, status, dan ada/tidaknya email; nilai email, password, dan hash tidak dicatat.
+
+**Batas.** 20 mutasi admin per actor per 15 menit, termasuk replay. Nilai ini default implementasi karena PRD hanya meminta batas yang lebih ketat.

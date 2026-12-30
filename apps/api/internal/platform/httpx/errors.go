@@ -32,6 +32,10 @@ const (
 	Forbidden              ErrorCode = "FORBIDDEN"
 	ValidationFailed       ErrorCode = "VALIDATION_FAILED"
 	RateLimited            ErrorCode = "RATE_LIMITED"
+	VersionConflict        ErrorCode = "VERSION_CONFLICT"
+	IdempotencyConflict    ErrorCode = "IDEMPOTENCY_CONFLICT"
+	IdentifierTaken        ErrorCode = "IDENTIFIER_TAKEN"
+	LastSupervisor         ErrorCode = "LAST_SUPERVISOR"
 )
 
 // Error membuat kode katalog dapat dikembalikan langsung oleh service.
@@ -93,6 +97,14 @@ func errorInfo(code ErrorCode) (ErrorCode, int, string) {
 		return code, http.StatusForbidden, "Anda tidak memiliki izin untuk aksi ini."
 	case ValidationFailed:
 		return code, http.StatusUnprocessableEntity, "Periksa kembali isian Anda."
+	case VersionConflict:
+		return code, http.StatusConflict, "Data sudah diubah pengguna lain. Muat ulang lalu coba lagi."
+	case IdempotencyConflict:
+		return code, http.StatusConflict, "Permintaan ini sudah dipakai untuk aksi yang berbeda."
+	case IdentifierTaken:
+		return code, http.StatusConflict, "Username atau email sudah dipakai."
+	case LastSupervisor:
+		return code, http.StatusConflict, "Harus ada minimal satu Supervisor aktif."
 	case RateLimited:
 		return code, http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi nanti."
 	case RequestTimeout:

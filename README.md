@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-06 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, dan ganti password tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-07 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -78,7 +78,7 @@ export CRON_ENABLED=false
 pnpm dev:api
 ```
 
-API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Endpoint yang tersedia: `/healthz`, `/readyz`, dan `/api/v1/auth/*`; endpoint lain mengikuti TODO. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
+API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Endpoint yang tersedia: `/healthz`, `/readyz`, `/api/v1/auth/*`, `/api/v1/users`, dan `/api/v1/admin/*`; endpoint lain mengikuti TODO. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
 
 ## Konfigurasi HTTP M1-02
 

@@ -52,6 +52,17 @@ func RequireOwnPassword(next http.Handler) http.Handler {
 	})
 }
 
+// RequireSupervisor adalah penyaring awal; mutasi memeriksa ulang role di dalam transaksi.
+func RequireSupervisor(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if Current(r.Context()).User.Role != "supervisor" {
+			httpx.WriteError(w, r, httpx.Forbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (s *Service) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Identifier string `json:"identifier"`

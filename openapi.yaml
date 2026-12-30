@@ -12,8 +12,8 @@ info:
 
     Kode error yang menentukan perilaku klien: `SESSION_INVALID` (401, login ulang),
     `INVALID_CREDENTIALS` (401 dari login), `INVALID_ORIGIN`, `INVALID_CSRF`,
-    `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT` dan
-    `IDEMPOTENCY_CONFLICT` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
+    `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT`,
+    `IDEMPOTENCY_CONFLICT`, `IDENTIFIER_TAKEN` dan `LAST_SUPERVISOR` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
 servers:
   - url: /api/v1
 tags:
@@ -207,6 +207,7 @@ paths:
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         default: { $ref: '#/components/responses/ServerError' }
   /admin/users/{id}:
     patch:
@@ -253,6 +254,7 @@ paths:
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         default: { $ref: '#/components/responses/ServerError' }
   /admin/users/{id}/reset-password:
     post:
@@ -292,6 +294,7 @@ paths:
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         default: { $ref: '#/components/responses/ServerError' }
   /admin/settings:
     get:
@@ -341,6 +344,7 @@ paths:
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
         default: { $ref: '#/components/responses/ServerError' }
   /admin/audit:
     get:

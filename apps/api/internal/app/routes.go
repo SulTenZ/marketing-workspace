@@ -9,6 +9,7 @@ import (
 
 	"unggulmart/marketing-workspace/apps/api/internal/auth"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
+	"unggulmart/marketing-workspace/apps/api/internal/users"
 )
 
 const base = "/api/v1"
@@ -44,5 +45,21 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 		r.Get(base+"/auth/me", sessions.HandleMe)
 		r.Post(base+"/auth/logout", sessions.HandleLogout)
 		r.Post(base+"/auth/change-password", sessions.HandleChangePassword)
+	})
+
+	accounts := users.NewService(pool, sessions, []byte(cfg.IdempotencySecret))
+	router.Group(func(r chi.Router) {
+		r.Use(sessions.RequireSession, auth.RequireOwnPassword)
+		r.Get(base+"/users", accounts.HandleList)
+		r.Group(func(r chi.Router) {
+			r.Use(auth.RequireSupervisor)
+			r.Get(base+"/admin/users", accounts.HandleAdminList)
+			r.Post(base+"/admin/users", accounts.HandleCreate)
+			r.Patch(base+"/admin/users/{id}", accounts.HandleUpdate)
+			r.Post(base+"/admin/users/{id}/reset-password", accounts.HandleResetPassword)
+			r.Get(base+"/admin/settings", accounts.HandleSettings)
+			r.Patch(base+"/admin/settings", accounts.HandleUpdateSettings)
+			r.Get(base+"/admin/audit", accounts.HandleAudit)
+		})
 	})
 }
