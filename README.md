@@ -2,7 +2,7 @@
 
 Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 29 Oktober 2026: fondasi lokal M1-01/M1-02 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Endpoint produk belum tersedia. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 30 Desember 2026: fondasi lokal M1-01 sampai M1-03 tersedia. Web menampilkan halaman tahap pengembangan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. Schema dasar dan migration runner tersedia, tetapi API belum membuka koneksi database dan endpoint produk belum ada. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -17,7 +17,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 
 Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API akan berada di openapi.yaml pada M1-04; error umum mengikuti PRD §14. Belum ada endpoint domain/client API yang digenerate.
 
-Kode berada di apps/web dan apps/api. SQL migration direncanakan di db/migrations/, dan asset dataset Hijriyah di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
+Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
 ## Tooling yang dikunci
 
@@ -30,6 +30,7 @@ Kode berada di apps/web dan apps/api. SQL migration direncanakan di db/migration
 | TypeScript / Vite | 6.0.3 / 8.3.8 |
 | Tailwind CSS / shadcn-svelte | 4.3.3 / 1.7.1 |
 | Chi | 5.5.0 |
+| pgx / goose | 5.14.1 / 3.30.2 |
 
 Node 24.24.0 memuat perbaikan [rilis keamanan resmi Desember 2026](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases) untuk lini 24. Pin ini berlaku saat verifikasi 30 Desember 2026, bukan jaminan bebas kerentanan baru; tinjau advisory kembali sebelum preview/production. Runtime di luar pin ditolak oleh pemeriksaan tooling.
 
@@ -73,7 +74,7 @@ export CRON_ENABLED=false
 pnpm dev:api
 ```
 
-API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. Belum ada health/auth/domain API, akses database, proxy, migration, cron, push, atau credential yang diperlukan. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
+API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersedia menghasilkan 404 JSON dengan `error.code=NOT_FOUND` dan `error.request_id` yang sama dengan header X-Request-ID. POST/PATCH/PUT/DELETE tanpa Origin yang cocok ditolak 403, termasuk ke route yang belum tersedia. API belum memiliki endpoint health/auth/domain dan belum mengakses database, sehingga tidak memerlukan credential. Hentikan server dengan Ctrl-C/SIGTERM; launcher membatalkan context request dan memberi shutdown budget 5 detik. Pada sandbox yang membatasi port/socket, perintah dev dan smoke test memerlukan izin loopback.
 
 ## Konfigurasi HTTP M1-02
 
@@ -99,6 +100,28 @@ Log JSON hanya memuat metadata yang diizinkan: waktu/level/message, request ID, 
 
 Pemeriksaan APP_ENV/VERCEL_ENV dan bentuk origin tidak membuktikan pasangan web/API benar secara operasional. Go/Chi routing cloud, pairing preview, Cookie/Set-Cookie melalui proxy, serta batas durasi Vercel tetap harus dibuktikan pada M1-10. Batas timeout lokal belum dianggap verifikasi runtime cloud.
 
+## Database dan migration
+
+Migration SQL bernomor berada di `db/migrations/` dan tidak boleh diubah setelah diterapkan; koreksi memakai file baru. Runner dijalankan operator atau release workflow, tidak pernah oleh API, cold start, atau build web.
+
+```sh
+export DATABASE_DIRECT_URL='postgres://OWNER:PASSWORD@DIRECT_HOST/DB?sslmode=verify-full'
+pnpm db:status
+pnpm db:migrate
+```
+
+Periksa baris `Target:` yang dicetak runner sebelum melanjutkan pekerjaan lain. Runner memakai advisory lock (menunggu maksimal 60 detik) dan menerapkan tiap file dalam satu transaksi, sehingga file yang gagal dapat diperbaiki lalu dijalankan ulang. Endpoint pooler Neon dan koneksi non-lokal tanpa TLS ditolak. Tidak ada perintah down; gunakan forward-fix.
+
+Migration membuat role grup `marketing_app` tanpa login. Buat login runtime sekali per environment dengan role pemilik, lalu pakai login itu pada `DATABASE_URL`:
+
+```sql
+CREATE ROLE app_login LOGIN PASSWORD '...' IN ROLE marketing_app;
+```
+
+Di Neon, buat login ini melalui SQL, bukan Console/CLI/API Neon. Role yang dibuat lewat Console menjadi anggota `neon_superuser` yang dapat menulis semua tabel, sehingga audit tidak lagi append-only. Hak role aktual pada Neon diperiksa di M1-10.
+
+`pnpm test:db` membutuhkan Docker. Script membuat PostgreSQL 17 sekali pakai pada port loopback acak, menjalankan test integrasi, lalu menghapus container. Tanpa `TEST_DATABASE_URL`, test integrasi dilewati oleh `pnpm test`; jadi `pnpm quality` saja tidak membuktikan perubahan schema.
+
 ## Pemeriksaan lokal
 
 | Command dari root | Fungsi |
@@ -110,10 +133,12 @@ Pemeriksaan APP_ENV/VERCEL_ENV dan bentuk origin tidak membuktikan pasangan web/
 | `pnpm test` | Vitest dan go test |
 | `pnpm build` | Build web dengan adapter Vercel dan binary Go lokal di .cache/ |
 | `pnpm quality` | Seluruh checks, lint, test dan build di atas |
+| `pnpm test:db` | Test integrasi migration, constraint, lock dan hak role pada PostgreSQL sekali pakai (Docker) |
+| `pnpm db:status` / `pnpm db:migrate` | Melihat / menerapkan migration ke `DATABASE_DIRECT_URL` |
 | `pnpm test:smoke` | Memeriksa SSR web, API JSON/request ID/no-store dan penolakan Origin, ketika kedua server lokal berjalan |
 | `pnpm audit --audit-level high` | Memeriksa advisory dependency frontend pada registry |
 
-Go kini memiliki test config, boundary HTTP, adapter, dan launcher: empty-router 404, error/Origin, header/cookie forwarding fixture, redaksi, panic/partial response, timeout/cancellation/late write, body limit/UTF-8/unknown fields serta request ID konkuren. Jalankan `go test -race ./...` dari apps/api untuk race detector. Test tidak memakai database atau route fixture pada runtime aplikasi.
+Go kini memiliki test config, boundary HTTP, adapter, dan launcher: empty-router 404, error/Origin, header/cookie forwarding fixture, redaksi, panic/partial response, timeout/cancellation/late write, body limit/UTF-8/unknown fields serta request ID konkuren. Jalankan `go test -race ./...` dari apps/api untuk race detector. Test tersebut tidak memakai database; test database dijalankan terpisah lewat `pnpm test:db`.
 
 Unit test bisnis dan frontend belum ada: Vitest masih mengizinkan nol test file. Test foundation/smoke ini belum membuktikan permission/auth/transaction atau readiness cloud; test bisnis ditambahkan bersama domain terkait. Svelte autofixer tidak tersedia pada sesi ini; compiler/svelte-check dipakai sebagai pemeriksaan alternatif.
 
@@ -121,4 +146,4 @@ Visual halaman fondasi diperiksa pada Chrome desktop. Sesi browser otomatis menc
 
 `pnpm audit` pada 30 Desember 2026 tidak menemukan advisory setelah pembaruan dependency di [ADR-003](architecture-decisions.md). BUG-001 ditutup karena advisory `deepmerge` ditarik resmi. `pnpm-workspace.yaml` memuat satu override: `tar` 8 untuk `@mapbox/node-pre-gyp`; hapus setelah paket itu memakai `tar` >=8. Ulangi audit sebelum preview/production.
 
-M1-03 belum dimulai. Tidak ada database/migration/session atau endpoint domain yang ditambahkan. Build dan test adapter lokal bukan bukti deployment Vercel, proxy cookie, atau kesiapan production; gate itu tetap terbuka di TODO. Tidak ada perubahan konfigurasi global mesin, commit, push atau deploy pada pengerjaan M1-02.
+Build dan test adapter lokal bukan bukti deployment Vercel, proxy cookie, atau kesiapan production; gate itu tetap terbuka di TODO. Migration baru diuji pada PostgreSQL lokal sekali pakai, belum pada Neon.

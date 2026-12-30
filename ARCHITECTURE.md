@@ -102,6 +102,7 @@ marketing-workspace/
       api/index.go
       cmd/server/main.go
       cmd/bootstrap/main.go
+      cmd/migrate/main.go           # runner migration, koneksi direct
       internal/
         app/
         auth/

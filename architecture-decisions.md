@@ -65,3 +65,17 @@ Archive resmi di .tools/ diverifikasi terhadap [SHASUMS Node](https://nodejs.org
 | go1.27.5.darwin-arm64.tar.gz | fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 |
 
 Dukungan Node/Go versi ini di Vercel belum dibuktikan dan tetap menjadi bagian M1-10.
+
+## ADR-004 — Migration runner, role database, dan pool M1-03
+
+Tanggal: 30 Desember 2026 WITA. Status: dipakai dan diuji pada PostgreSQL 17 dan 18 lokal; perilaku Neon dibuktikan pada M1-10.
+
+**Goose 3.30.2 sebagai library, bukan golang-migrate.** PRD §13.5 meminta satu tool dan menyebut golang-migrate sebagai contoh. Goose mencatat versi dalam transaksi yang sama dengan perubahan schema, sehingga file gagal tidak meninggalkan status dirty yang perlu dipaksa manual. `cmd/migrate` hanya menyediakan `up` dan `status`; tidak ada down karena rollback memakai forward-fix. File dibaca dari `db/migrations/` karena go:embed tidak dapat menjangkau folder di luar module Go.
+
+**Lock.** Session advisory lock PostgreSQL dengan batas tunggu 60 detik. Lock ini tidak aman melalui transaction pooler, sehingga host `-pooler.` ditolak. Pengenalan pooler hanya berdasarkan pola nama Neon; pooler lain harus dihindari operator.
+
+**Role.** Migration membuat `marketing_app` NOLOGIN dan memberi hak minimum: audit_logs hanya SELECT/INSERT; users tanpa DELETE; workspace_settings hanya SELECT/UPDATE. Login dan password dibuat operator di luar repository. Append-only berlaku untuk role runtime, bukan pemilik schema. Setiap migration berikutnya wajib memberi GRANT eksplisit untuk tabel barunya.
+
+**Pool.** `platform/db.OpenPool` memakai MaxConns 3, MinConns 0, dan mode query tanpa named prepared statement agar aman pada transaction pooling. Koneksi non-lokal tanpa TLS ditolak, termasuk default `sslmode=prefer`. `require` diterima tetapi tidak memverifikasi sertifikat; gunakan `verify-full`. Pool belum disambungkan ke router karena belum ada endpoint yang memerlukan database.
+
+**Detail schema yang tidak dirinci PRD.** Email wajib memuat `@`, pasangan dari larangan `@` pada username. token_hash wajib 32 byte (SHA-256). audit_logs.request_id wajib terisi, sehingga CLI/job membuat ID sendiri. must_change_password default true.

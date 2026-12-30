@@ -2,6 +2,8 @@
 
 Snapshot 6 Desember 2026 (WITA). Repo `marketing-workspace` berada di `main` pada commit `b74a466` (`feat(api): add shared Chi router and secure HTTP foundation`). Saat snapshot diambil, working tree bersih dan `main` sejajar dengan referensi lokal `origin/main`.
 
+> Pembaruan 30 Desember 2026: M1-03 sudah selesai lokal. Bagian di bawah tetap snapshot sebelum M1-03; ikuti [TODO.md](TODO.md) untuk status terbaru.
+
 **Sampai M1-02 selesai. M1-03 adalah task berikutnya dan belum dimulai.** Progres M1 adalah **2/11 (18,2%)** dan progres implementasi keseluruhan **2/53 (3,8%)**. M1-GATE masih `TODO`. Gunakan [TODO.md](TODO.md) dan Git untuk status terbaru jika repo berubah setelah snapshot ini.
 
 ## Konteks produk dan sumber keputusan
