@@ -88,6 +88,14 @@ describe('uploadFile', () => {
 		expect(Date.now() - started).toBe(31_000);
 	});
 
+	it('melanjutkan sesi lama dengan menanyakan posisinya dahulu', async () => {
+		const { ranges, send } = session((_, call) =>
+			call === 1 ? more(CHUNK * 2 - 1) : new Response('{}')
+		);
+		await uploadFile(file(), 'https://up.test/s', () => {}, signal(), send, true);
+		expect(ranges).toEqual([`bytes */${size}`, `bytes ${CHUNK * 2}-${size - 1}/${size}`]);
+	});
+
 	it('berhenti saat sesi ditolak, dibatalkan, atau file kosong', async () => {
 		const rejected = session(() => new Response(null, { status: 410 }));
 		await expect(

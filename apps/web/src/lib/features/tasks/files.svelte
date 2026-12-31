@@ -11,6 +11,8 @@
 	import { explain, type Task } from './tasks.svelte.js';
 	import { UploadError, uploadFile } from './upload.js';
 
+	type Upload = { file_id: string; upload_url: string };
+
 	let { editor }: { editor: TaskEditor } = $props();
 	const session = getSession();
 	const id = $props.id();
@@ -38,7 +40,9 @@
 
 	let sending = $state.raw<{ name: string; control: AbortController } | null>(null);
 	let ratio = $state(0);
-	let problem = $state('');
+	let problems = $state<string[]>([]);
+	/** Unggahan yang terhenti karena jaringan atau server; files[0] memakai sesi lama bila ada. */
+	let stalled = $state.raw<{ files: File[]; session?: Upload; message: string } | null>(null);
 	const unplayable = new SvelteSet<string>();
 
 	async function choose(event: Event & { currentTarget: HTMLInputElement }) {
@@ -46,49 +50,85 @@
 		const chosen = [...(input.files ?? [])];
 		// Memilih file yang sama lagi harus tetap memicu perubahan.
 		input.value = '';
-		problem = '';
-		for (const file of chosen) {
-			if (!(await upload(file))) return;
+		problems = [];
+		await upload(chosen);
+	}
+
+	async function upload(files: File[], old?: Upload) {
+		const control = new AbortController();
+		stalled = null;
+		editor.uploading = true;
+		try {
+			for (const [index, file] of files.entries()) {
+				sending = { name: file.name, control };
+				ratio = 0;
+				let current = index === 0 ? old : undefined;
+				try {
+					await send(file, control.signal, (started) => (current = started), current);
+				} catch (error) {
+					if (control.signal.aborted) return;
+					if (!(error instanceof ApiError || error instanceof UploadError)) throw error;
+					const reason =
+						error instanceof ApiError
+							? (Object.values(error.fields)[0] ?? explain(error))
+							: error.message;
+					const message = `${file.name}: ${reason}`;
+					const temporary =
+						error instanceof ApiError
+							? error.status === 0 || error.status === 429 || error.status >= 500
+							: error.resumable;
+					if (temporary) {
+						stalled = { files: files.slice(index), session: current, message };
+						return;
+					}
+					// File lain tetap dikirim; yang ditolak disebutkan satu per satu.
+					problems.push(message);
+				}
+			}
+		} finally {
+			sending = null;
+			editor.uploading = !!stalled;
 		}
 	}
 
-	async function upload(file: File): Promise<boolean> {
-		const control = new AbortController();
-		sending = { name: file.name, control };
-		ratio = 0;
+	async function send(
+		file: File,
+		signal: AbortSignal,
+		onstart: (session: Upload) => void,
+		old?: Upload
+	) {
 		const key = () => ({ 'Idempotency-Key': crypto.randomUUID() });
 		const path = { id: task.id };
-		try {
+		let current = old;
+		if (!current) {
 			const started = await session.api.POST('/tasks/{id}/files', {
 				params: { path, header: key() },
 				body: { name: file.name, size: file.size },
-				signal: control.signal
+				signal
 			});
-			const { file_id, upload_url } = started.data!.data;
-			await uploadFile(file, upload_url, (value) => (ratio = value), control.signal);
-			const finished = await session.api.POST('/tasks/{id}/files/{file_id}/finish', {
-				params: { path: { ...path, file_id }, header: key() },
-				body: {},
-				signal: control.signal
-			});
-			editor.accept(finished.data!.data);
-			return true;
-		} catch (error) {
-			if (control.signal.aborted) return false;
-			if (error instanceof ApiError)
-				problem = `${file.name}: ${Object.values(error.fields)[0] ?? explain(error)}`;
-			else if (error instanceof UploadError) problem = `${file.name}: ${error.message}`;
-			else throw error;
-			return false;
-		} finally {
-			sending = null;
+			current = started.data!.data;
+			onstart(current);
 		}
+		await uploadFile(
+			file,
+			current.upload_url,
+			(value) => (ratio = value),
+			signal,
+			undefined,
+			!!old
+		);
+		const finished = await session.api.POST('/tasks/{id}/files/{file_id}/finish', {
+			params: { path: { ...path, file_id: current.file_id }, header: key() },
+			body: {},
+			signal
+		});
+		editor.accept(finished.data!.data);
 	}
 
 	beforeNavigate(({ cancel, willUnload }) => {
-		if (!sending) return;
+		if (!editor.uploading) return;
 		// Saat tab ditutup, cancel() memunculkan peringatan bawaan browser.
-		if (willUnload || !confirm('Unggahan masih berjalan. Tinggalkan halaman dan batalkan?'))
+		if (willUnload || !confirm('Unggahan belum selesai. Tinggalkan halaman dan batalkan?'))
 			cancel();
 	});
 	onDestroy(() => sending?.control.abort());
@@ -167,7 +207,7 @@
 											variant="ghost"
 											size="sm"
 											aria-label="Hapus {file.name}"
-											disabled={editor.form.pending || !!sending}
+											disabled={editor.form.pending || editor.uploading}
 											onclick={() => remove(file)}>Hapus</Button
 										>
 									{/if}
@@ -180,19 +220,44 @@
 		{:else if !pick}
 			<p class="text-sm text-muted-foreground">Belum ada file.</p>
 		{/if}
-		{#if problem}<p role="alert" class="text-sm wrap-anywhere text-destructive">{problem}</p>{/if}
+		{#if problems.length}
+			<div role="alert" class="grid gap-1 text-sm wrap-anywhere text-destructive">
+				{#each problems as problem, index (index)}<p>{problem}</p>{/each}
+			</div>
+		{/if}
 		{#if sending}
 			<div class="grid gap-2 rounded-lg border p-3 text-sm">
 				<p class="wrap-anywhere">Mengunggah {sending.name} · {Math.floor(ratio * 100)}%</p>
 				<progress class="h-2 w-full" max="1" value={ratio} aria-label="Kemajuan unggahan"
 				></progress>
-				<p class="text-muted-foreground">Biarkan halaman ini terbuka sampai selesai.</p>
+				<p class="text-muted-foreground">
+					Biarkan halaman ini terbuka. Tombol aksi tugas aktif lagi setelah selesai.
+				</p>
 				<Button
 					class="justify-self-start"
 					variant="outline"
 					size="sm"
 					onclick={() => sending?.control.abort()}>Batalkan unggahan</Button
 				>
+			</div>
+		{:else if stalled}
+			{@const { files, session: old, message } = stalled}
+			<div class="grid gap-2 rounded-lg border p-3 text-sm">
+				<p role="alert" class="wrap-anywhere text-destructive">{message}</p>
+				<p class="text-muted-foreground">
+					Lanjutkan atau batalkan dahulu untuk memakai tombol aksi tugas.
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<Button size="sm" onclick={() => upload(files, old)}>Lanjutkan</Button>
+					<Button
+						variant="outline"
+						size="sm"
+						onclick={() => {
+							stalled = null;
+							editor.uploading = false;
+						}}>Batalkan unggahan</Button
+					>
+				</div>
 			</div>
 		{:else if pick}
 			<div class="grid justify-items-start gap-2">

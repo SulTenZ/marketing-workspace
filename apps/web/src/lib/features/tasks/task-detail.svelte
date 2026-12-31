@@ -98,7 +98,7 @@
 			<h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{task.title}</h1>
 			<p class="flex flex-wrap gap-2"><TaskBadges {task} /></p>
 			<div class="flex flex-wrap gap-2">
-				<ActionButtons {task} {runner} busy={editor.form.pending} />
+				<ActionButtons {task} {runner} busy={editor.form.pending || editor.uploading} />
 				{#if task.allowed_actions.includes('edit')}
 					<Button variant="outline" onclick={() => (editing = task)}>Ubah</Button>
 				{/if}

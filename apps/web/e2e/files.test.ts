@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attachVideo, chooseReviewer, create, open, video } from './session';
+import { chooseReviewer, create, open, video } from './session';
 
 const run = `f${Date.now().toString(36)}`;
 const png = Buffer.from(
@@ -38,12 +38,23 @@ test('Staff mengirim video dan Supervisor menontonnya', async ({ browser }) => {
 	});
 	await files(staff).getByLabel('Pilih video').setInputFiles(video);
 	await expect(files(staff).getByRole('progressbar')).toBeVisible();
+	// Mengirim sebelum unggahan selesai berarti reviewer melihat hasil yang belum lengkap.
+	await expect(staff.getByRole('button', { name: 'Minta Review', exact: true })).toBeDisabled();
 	await files(staff).getByRole('button', { name: 'Batalkan unggahan' }).click();
 	await expect(files(staff).getByRole('progressbar')).toHaveCount(0);
 	holding.forEach((release) => release());
 	await staff.unroute(/\/session\/|upload_id=/);
 
-	await attachVideo(staff);
+	// Video sudah sampai di penyimpanan, tetapi jawaban terakhirnya hilang.
+	await staff.route(/\/finish$/, (route) => route.abort());
+	await files(staff).getByLabel('Pilih video').setInputFiles(video);
+	await expect(files(staff).getByRole('button', { name: 'Lanjutkan' })).toBeVisible();
+	await expect(staff.getByRole('button', { name: 'Minta Review', exact: true })).toBeDisabled();
+	await staff.unroute(/\/finish$/);
+	await files(staff).getByRole('button', { name: 'Lanjutkan' }).click();
+	await expect(files(staff).getByText('video.mp4').first()).toBeVisible();
+	await expect(files(staff).getByRole('progressbar')).toHaveCount(0);
+
 	await staff.getByRole('button', { name: 'Minta Review', exact: true }).click();
 	await chooseReviewer(staff);
 	await dialog.getByRole('button', { name: 'Minta Review' }).click();

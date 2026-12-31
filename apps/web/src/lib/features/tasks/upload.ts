@@ -4,6 +4,13 @@ const MAX_RETRIES = 5;
 /** Kegagalan unggah dengan pesan yang siap ditampilkan. */
 export class UploadError extends Error {
 	override name = 'UploadError';
+	constructor(
+		message: string,
+		/** Sesi unggah masih berlaku dan dapat dilanjutkan. */
+		readonly resumable = false
+	) {
+		super(message);
+	}
 }
 
 /**
@@ -15,12 +22,14 @@ export async function uploadFile(
 	url: string,
 	onprogress: (ratio: number) => void,
 	signal: AbortSignal,
-	send: typeof fetch = fetch
+	send: typeof fetch = fetch,
+	/** Sesi pernah berjalan; posisinya ditanyakan dahulu. */
+	resume = false
 ): Promise<void> {
 	if (!file.size) throw new UploadError('File kosong.');
 	let at = 0;
 	let retries = 0;
-	let asking = false;
+	let asking = resume;
 	while (true) {
 		signal.throwIfAborted();
 		const end = Math.min(at + CHUNK, file.size);
@@ -51,7 +60,7 @@ export async function uploadFile(
 			}
 		}
 		if (retries === MAX_RETRIES) {
-			throw new UploadError('Koneksi terputus. Periksa internet, lalu pilih filenya lagi.');
+			throw new UploadError('Koneksi terputus. Periksa internet, lalu lanjutkan.', true);
 		}
 		await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** retries++));
 		asking = true;

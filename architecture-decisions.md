@@ -241,4 +241,6 @@ Tanggal: 31 Desember 2026 WITA. Status: dipakai.
 
 **Pembersihan.** Vercel Cron memanggil API sekali sehari sekitar 03.00 WITA, batas paket Hobby. Satu panggilan memproses paling banyak 100 file dan berhenti pada batas waktu request; sisanya menyusul hari berikutnya. Cron hanya berjalan di production; di preview endpoint dipanggil manual.
 
+**Unggah dan unduh panjang.** Unggahan yang terhenti menyimpan sesinya dan dapat dilanjutkan selama halaman terbuka; aksi status dikunci sampai unggahan selesai atau dibatalkan. Fungsi Vercel berhenti setelah 300 detik, sehingga file dikirim dengan ETag dari ID file. Uji lokal dengan server yang memutus koneksi: Chrome melanjutkan dari byte terakhir bila ada ETag dan mengulang dari nol tanpa ETag. Unduhan lebih dari 300 detik di Vercel belum diuji.
+
 **Batas yang diketahui.** Staff masih dapat memilih tipe Lainnya untuk pekerjaan yang sebenarnya konten. File yang dihapus tetap memakai ruang Drive sampai pembersihan berikutnya. File di Drive tidak termasuk backup database.

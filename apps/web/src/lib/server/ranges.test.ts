@@ -62,6 +62,36 @@ describe('stitch', () => {
 		}
 	);
 
+	it('membaca potongan di depan sampai habis meski browser lambat', async () => {
+		const { load } = source();
+		const read: number[] = [];
+		const response = await stitch(async (from, to) => {
+			const part = await load(from, to);
+			return new Proxy(part, {
+				get(target, key) {
+					if (key === 'arrayBuffer') read.push(from);
+					const value = Reflect.get(target, key, target);
+					return typeof value === 'function' ? value.bind(target) : value;
+				}
+			});
+		}, null);
+		const reader = response.body!.getReader();
+		await reader.read();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(read).toEqual([0, PART]);
+	});
+
+	it('menandai isi agar unduhan yang terputus dapat dilanjutkan', async () => {
+		const tag = '"file-1"';
+		const status = async (ifRange: string | null) =>
+			(await stitch(source().load, 'bytes=100-', tag, ifRange)).status;
+		const whole = await stitch(source().load, null, tag);
+		expect(whole.headers.get('etag')).toBe(tag);
+		expect(await status(null)).toBe(206);
+		expect(await status(tag)).toBe(206);
+		expect(await status('"lain"')).toBe(200);
+	});
+
 	it('meneruskan penolakan server apa adanya', async () => {
 		const response = await stitch(
 			async () => new Response('{"error":{}}', { status: 401 }),

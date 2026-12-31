@@ -11,6 +11,8 @@ export class TaskEditor {
 	task = $state.raw() as Task;
 	/** Alasan Supervisor untuk perubahan di luar tugasnya sendiri. */
 	reason = $state('');
+	/** File sedang dikirim atau terhenti; aksi status menunggu agar hasil kerja lengkap. */
+	uploading = $state(false);
 
 	constructor(
 		task: Task,

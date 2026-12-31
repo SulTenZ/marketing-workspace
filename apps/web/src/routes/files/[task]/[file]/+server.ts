@@ -23,6 +23,9 @@ export const GET: RequestHandler = ({ request, params, url, getClientAddress }) 
 				API_ORIGIN,
 				extra
 			),
-		request.headers.get('range')
+		request.headers.get('range'),
+		// Isi file tidak pernah berubah, sehingga ID-nya cukup sebagai penanda versi.
+		`"${params.file}"`,
+		request.headers.get('if-range')
 	);
 };
