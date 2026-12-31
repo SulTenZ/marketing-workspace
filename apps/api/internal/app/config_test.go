@@ -57,6 +57,7 @@ func TestConfigFailsClosed(t *testing.T) {
 		{"VERCEL_ENV", "preview"}, {"VERCEL_ENV", ""},
 		{"DATABASE_URL", ""}, {"CSRF_SECRET", ""}, {"RATE_LIMIT_SECRET", "private-short"},
 		{"IDEMPOTENCY_SECRET", "synthetic-csrf-secret-0123456789abcdef"}, {"MONITORING_TOKEN", ""}, {"PROXY_SECRET", "private-short"},
+		{"DRIVE_CLIENT_ID", "private-only"}, {"DRIVE_FOLDER_ID", ""},
 		{"PUSH_ENABLED", "true"}, {"CRON_ENABLED", "true"}, {"PUSH_ENABLED", ""},
 	}
 	for _, test := range cases {
@@ -102,5 +103,45 @@ func TestConfigOverrides(t *testing.T) {
 	values["APP_ORIGIN"] = "http://[::1]:5173"
 	if _, err := LoadConfig(lookupMap(values)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDriveConfig(t *testing.T) {
+	keys := []string{"DRIVE_CLIENT_ID", "DRIVE_CLIENT_SECRET", "DRIVE_REFRESH_TOKEN", "DRIVE_FOLDER_ID"}
+	full := func() map[string]string {
+		values := devEnv()
+		for _, key := range keys {
+			values[key] = "synthetic"
+		}
+		return values
+	}
+	cfg, err := LoadConfig(lookupMap(full()))
+	if err != nil || cfg.Drive.ClientID != "synthetic" || cfg.Drive.FolderID != "synthetic" {
+		t.Fatalf("konfigurasi lengkap: %v", err)
+	}
+	for _, missing := range keys {
+		values := full()
+		delete(values, missing)
+		var invalid *ConfigError
+		if _, err := LoadConfig(lookupMap(values)); !errors.As(err, &invalid) || invalid.Field != missing {
+			t.Fatalf("tanpa %s: %v", missing, err)
+		}
+	}
+
+	values := full()
+	values["DRIVE_BASE_URL"] = "http://127.0.0.1:9000"
+	if cfg, err := LoadConfig(lookupMap(values)); err != nil || cfg.Drive.BaseURL != "http://127.0.0.1:9000" {
+		t.Fatalf("Drive tiruan lokal: %v", err)
+	}
+	for _, address := range []string{"", "https://drive.example.invalid", "http://127.0.0.1:9000/x", "http://user:private@127.0.0.1"} {
+		values["DRIVE_BASE_URL"] = address
+		if _, err := LoadConfig(lookupMap(values)); err == nil {
+			t.Fatalf("DRIVE_BASE_URL %q diterima", address)
+		}
+	}
+	values["DRIVE_BASE_URL"] = "http://127.0.0.1:9000"
+	values["APP_ENV"], values["APP_ORIGIN"] = "preview", "https://web.example.invalid"
+	if _, err := LoadConfig(lookupMap(values)); err == nil {
+		t.Fatal("DRIVE_BASE_URL diterima di preview")
 	}
 }

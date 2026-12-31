@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"unggulmart/marketing-workspace/apps/api/internal/drive"
 )
 
 // Lookup membatasi pembacaan konfigurasi ke nama yang dipakai fondasi HTTP.
@@ -29,6 +31,8 @@ type Config struct {
 	IdempotencySecret string
 	MonitoringToken   string
 	ProxySecret       string
+	// Drive kosong berarti fitur file tidak tersedia.
+	Drive drive.Config
 }
 
 // ConfigError hanya menyimpan nama field; nilai environment tidak masuk error/log.
@@ -63,6 +67,9 @@ func LoadConfig(lookup Lookup) (Config, error) {
 			return Config{}, &ConfigError{Field: "PROXY_SECRET"}
 		}
 		cfg.ProxySecret = secret
+	}
+	if err := loadDrive(lookup, &cfg); err != nil {
+		return Config{}, err
 	}
 	if addr, ok := lookup("HTTP_ADDR"); ok {
 		cfg.HTTPAddr = addr
@@ -99,6 +106,40 @@ func LoadConfig(lookup Lookup) (Config, error) {
 		return Config{}, err
 	}
 	return cfg, nil
+}
+
+// loadDrive menerima keempat nilai lengkap atau tidak sama sekali.
+func loadDrive(lookup Lookup, cfg *Config) error {
+	present, missing := false, ""
+	for _, item := range []struct {
+		key  string
+		into *string
+	}{
+		{"DRIVE_CLIENT_ID", &cfg.Drive.ClientID}, {"DRIVE_CLIENT_SECRET", &cfg.Drive.ClientSecret},
+		{"DRIVE_REFRESH_TOKEN", &cfg.Drive.RefreshToken}, {"DRIVE_FOLDER_ID", &cfg.Drive.FolderID},
+	} {
+		value, ok := lookup(item.key)
+		present = present || ok
+		if value == "" && missing == "" {
+			missing = item.key
+		}
+		*item.into = value
+	}
+	if present && missing != "" {
+		return &ConfigError{Field: missing}
+	}
+	base, ok := lookup("DRIVE_BASE_URL")
+	if !ok {
+		return nil
+	}
+	// Drive tiruan hanya untuk mesin lokal; kunci asli tidak boleh terkirim ke tempat lain.
+	u, err := url.Parse(base)
+	if err != nil || cfg.Environment != "development" || u.Scheme != "http" ||
+		!net.ParseIP(u.Hostname()).IsLoopback() || u.Scheme+"://"+u.Host != base {
+		return &ConfigError{Field: "DRIVE_BASE_URL"}
+	}
+	cfg.Drive.BaseURL = base
+	return nil
 }
 
 func (c Config) Validate() error {
