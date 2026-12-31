@@ -41,13 +41,15 @@ func readTask(ctx context.Context, q querier, actor viewer, id string) (Task, er
 	rows, _ := q.Query(ctx, `SELECT `+summaryColumns+`, t.description,
 		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'is_checked', is_checked) ORDER BY position), '[]')
 			FROM task_checklist_items WHERE task_id = t.id),
-		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'url', url) ORDER BY created_at, id), '[]')
-			FROM task_links WHERE task_id = t.id),
 		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', w.id, 'round', w.round, 'status', w.status, 'note', w.note,
 				'requested_by', `+person("q")+`, 'reviewer', `+person("v")+`,
 				'requested_at', w.requested_at, 'decided_at', w.decided_at) ORDER BY w.round DESC), '[]')
 			FROM task_reviews w JOIN users q ON q.id = w.requested_by JOIN users v ON v.id = w.reviewer_id
-			WHERE w.task_id = t.id)`+fromTasks+`WHERE t.id = $1`, id)
+			WHERE w.task_id = t.id),
+		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'media_type', f.media_type, 'size', f.size,
+				'uploaded_by', `+person("u")+`, 'created_at', f.created_at, 'removed_at', f.expired_at) ORDER BY f.created_at, f.id), '[]')
+			FROM task_files f JOIN users u ON u.id = f.uploaded_by
+			WHERE f.task_id = t.id AND f.status = 'ready' AND f.removed_at IS NULL)`+fromTasks+`WHERE t.id = $1`, id)
 	task, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Task])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return task, httpx.NotFound
@@ -60,6 +62,13 @@ func readTask(ctx context.Context, q querier, actor viewer, id string) (Task, er
 		review.RequestedAt = review.RequestedAt.UTC()
 		if review.DecidedAt != nil {
 			*review.DecidedAt = review.DecidedAt.UTC()
+		}
+	}
+	for i := range task.Files {
+		file := &task.Files[i]
+		file.CreatedAt = file.CreatedAt.UTC()
+		if file.RemovedAt != nil {
+			*file.RemovedAt = file.RemovedAt.UTC()
 		}
 	}
 	finish(&task.Summary, actor)

@@ -43,9 +43,10 @@ func (s *Service) Mount(r chi.Router, base string) {
 	r.Put(task+"/checklist/order", s.handleReorder)
 	r.Patch(task+"/checklist/{item_id}", s.handleUpdateItem)
 	r.Delete(task+"/checklist/{item_id}", s.handleDelete("item_id", s.DeleteItem))
-	r.Get(task+"/links", s.handleLinks)
-	r.Post(task+"/links", s.handleAddLink)
-	r.Delete(task+"/links/{link_id}", s.handleDelete("link_id", s.DeleteLink))
+	r.Post(task+"/files", s.handleStartFile)
+	r.Post(task+"/files/{file_id}/finish", s.handleFinishFile)
+	r.Get(task+"/files/{file_id}/content", s.handleContent)
+	r.Delete(task+"/files/{file_id}", s.handleDelete("file_id", s.DeleteFile))
 }
 
 func reader(r *http.Request) viewer {
@@ -118,15 +119,6 @@ func (s *Service) handleGet(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := readTask(r.Context(), s.pool, reader(r), id)
 	command.Respond(w, r, http.StatusOK, task, err)
-}
-
-func (s *Service) handleLinks(w http.ResponseWriter, r *http.Request) {
-	id, ok := command.PathID(w, r, "id")
-	if !ok {
-		return
-	}
-	task, err := readTask(r.Context(), s.pool, reader(r), id)
-	command.Respond(w, r, http.StatusOK, task.Links, err)
 }
 
 func (s *Service) handleCreate(w http.ResponseWriter, r *http.Request) {
@@ -249,21 +241,6 @@ func (s *Service) handleReorder(w http.ResponseWriter, r *http.Request) {
 	}
 	task, err := s.ReorderItems(r.Context(), cmd, id, input.OrderedIDs, input.ExpectedVersion, input.OverrideReason)
 	command.Respond(w, r, http.StatusOK, task, err)
-}
-
-func (s *Service) handleAddLink(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		Label           string `json:"label"`
-		URL             string `json:"url"`
-		ExpectedVersion int64  `json:"expected_version"`
-		OverrideReason  string `json:"admin_override_reason"`
-	}
-	id, cmd, ok := target(w, r, &input)
-	if !ok {
-		return
-	}
-	task, err := s.AddLink(r.Context(), cmd, id, input.Label, input.URL, input.ExpectedVersion, input.OverrideReason)
-	command.Respond(w, r, http.StatusCreated, task, err)
 }
 
 // handleDelete membaca versi dari If-Match karena DELETE tidak memiliki body. Alasan

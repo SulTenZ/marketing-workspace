@@ -577,25 +577,48 @@ export interface paths {
         patch: operations["updateChecklistItem"];
         trace?: never;
     };
-    "/tasks/{id}/links": {
+    "/tasks/{id}/files": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Link hasil pekerjaan */
-        get: operations["listLinks"];
+        get?: never;
         put?: never;
-        /** Tambah link hasil pekerjaan */
-        post: operations["addLink"];
+        /**
+         * Mulai unggah file hasil kerja
+         * @description Hanya pembuat dan PIC. Browser mengirim isi file langsung ke `upload_url` dengan
+         *     PUT dan Content-Range, lalu memanggil finish. File belum tampil sebelum itu.
+         */
+        post: operations["startFile"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/tasks/{id}/links/{link_id}": {
+    "/tasks/{id}/files/{file_id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Periksa dan tampilkan file yang selesai diunggah
+         * @description Aman diulang. Video baru menggantikan video lama.
+         */
+        post: operations["finishFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/files/{file_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -605,8 +628,29 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Hapus link */
-        delete: operations["deleteLink"];
+        /** Hapus file */
+        delete: operations["deleteFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Satu potongan isi file, maksimal 4 MiB
+         * @description Selalu 206. Tanpa Range, potongan dimulai dari byte 0. Dokumen selalu dikirim
+         *     sebagai unduhan. Server web menyambung potongan untuk browser pada `/files/...`.
+         */
+        get: operations["readFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -811,19 +855,37 @@ export interface components {
             label: string;
             is_checked: boolean;
         };
-        TaskLink: {
+        TaskFile: {
             /** Format: uuid */
             id: string;
-            label: string;
-            url: string;
+            name: string;
+            media_type: string;
+            /** Format: int64 */
+            size: number;
+            uploaded_by: components["schemas"]["UserSummary"];
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Video sudah dihapus otomatis; isinya tidak dapat dibuka lagi.
+             */
+            removed_at: string | null;
+        };
+        FileUpload: {
+            /** Format: uuid */
+            file_id: string;
+            /** @description Rahasia sesi unggah; jangan dicatat. */
+            upload_url: string;
+            media_type: string;
         };
         Task: components["schemas"]["TaskSummary"] & {
             /** @description Teks biasa */
             description: string;
             checklist_items: components["schemas"]["ChecklistItem"][];
-            links: components["schemas"]["TaskLink"][];
             /** @description Putaran terbaru lebih dulu. */
             reviews: components["schemas"]["Review"][];
+            /** @description Hanya file yang selesai diunggah. */
+            files: components["schemas"]["TaskFile"][];
         };
         Review: {
             /** Format: uuid */
@@ -947,11 +1009,10 @@ export interface components {
             expected_version: components["schemas"]["Version"];
             admin_override_reason?: components["schemas"]["OverrideReason"];
         };
-        LinkCreate: {
-            label: string;
-            url: string;
-            expected_version: components["schemas"]["Version"];
-            admin_override_reason?: components["schemas"]["OverrideReason"];
+        FileCreate: {
+            name: string;
+            /** Format: int64 */
+            size: number;
         };
         Page: {
             next_cursor: string | null;
@@ -1019,14 +1080,14 @@ export interface components {
                 };
             };
         };
-        /** @description Daftar link */
-        LinkList: {
+        /** @description Sesi unggah */
+        FileUploadResult: {
             headers: {
                 [name: string]: unknown;
             };
             content: {
                 "application/json": {
-                    data: components["schemas"]["TaskLink"][];
+                    data: components["schemas"]["FileUpload"];
                 };
             };
         };
@@ -1218,7 +1279,7 @@ export interface components {
         ItemId: string;
         ReviewId: string;
         CommentId: string;
-        LinkId: string;
+        FileId: string;
         /** @description Versi tugas saat ini dalam tanda kutip. */
         IfMatch: string;
         /** @description Wajib bagi Supervisor di luar pembuat dan PIC. UTF-8 percent-encoded. */
@@ -2375,25 +2436,7 @@ export interface operations {
             default: components["responses"]["ServerError"];
         };
     };
-    listLinks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["TaskId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: components["responses"]["LinkList"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            default: components["responses"]["ServerError"];
-        };
-    };
-    addLink: {
+    startFile: {
         parameters: {
             query?: never;
             header: {
@@ -2407,11 +2450,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LinkCreate"];
+                "application/json": components["schemas"]["FileCreate"];
             };
         };
         responses: {
-            201: components["responses"]["TaskResult"];
+            201: components["responses"]["FileUploadResult"];
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -2423,7 +2466,38 @@ export interface operations {
             default: components["responses"]["ServerError"];
         };
     };
-    deleteLink: {
+    finishFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                file_id: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    deleteFile: {
         parameters: {
             query?: never;
             header: {
@@ -2436,7 +2510,7 @@ export interface operations {
             };
             path: {
                 id: components["parameters"]["TaskId"];
-                link_id: components["parameters"]["LinkId"];
+                file_id: components["parameters"]["FileId"];
             };
             cookie?: never;
         };
@@ -2449,6 +2523,50 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    readFile: {
+        parameters: {
+            query?: {
+                download?: "1";
+            };
+            header?: {
+                /** @description Satu rentang `bytes=a-b` atau `bytes=a-`. */
+                Range?: string;
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                file_id: components["parameters"]["FileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Potongan file */
+            206: {
+                headers: {
+                    "Content-Range"?: string;
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Rentang di luar file (`RANGE_INVALID`) */
+            416: {
+                headers: {
+                    "Content-Range"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             default: components["responses"]["ServerError"];
         };
     };

@@ -33,6 +33,9 @@ func (s *Service) RequestReview(ctx context.Context, cmd command.Command, id, re
 			if open := openItems(t); len(open) > 0 {
 				return entry{}, &httpx.Problem{Code: httpx.ChecklistIncomplete, Fields: open}
 			}
+			if t.Kind != "other" && len(activeFiles(t)) == 0 {
+				return entry{}, httpx.FileRequired
+			}
 			var round int
 			if err := tx.QueryRow(ctx, `
 				UPDATE tasks SET status = 'review', reviewer_id = $2, review_sequence = review_sequence + 1

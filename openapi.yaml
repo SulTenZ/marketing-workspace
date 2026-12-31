@@ -15,7 +15,7 @@ info:
     `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT`,
     `IDEMPOTENCY_CONFLICT`, `IDENTIFIER_TAKEN` dan `LAST_SUPERVISOR` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
     Tugas menambah 409 `INVALID_TRANSITION`, `REOPEN_REQUIRED`, `TASK_ARCHIVED`,
-    `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`, `REVIEW_REQUIRED` serta 403
+    `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`, `REVIEW_REQUIRED`, `FILE_REQUIRED`, `STORAGE_FULL`, 503 `FILE_STORAGE_UNAVAILABLE`, serta 403
     `SELF_APPROVAL_FORBIDDEN`; deaktivasi akun menambah 409
     `ACTIVE_RESPONSIBILITIES`.
 servers:
@@ -1041,23 +1041,14 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         default: { $ref: '#/components/responses/ServerError' }
-  /tasks/{id}/links:
-    get:
-      tags: [tasks]
-      operationId: listLinks
-      summary: Link hasil pekerjaan
-      parameters:
-        - $ref: '#/components/parameters/TaskId'
-      responses:
-        '200': { $ref: '#/components/responses/LinkList' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '404': { $ref: '#/components/responses/NotFound' }
-        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/files:
     post:
       tags: [tasks]
-      operationId: addLink
-      summary: Tambah link hasil pekerjaan
+      operationId: startFile
+      summary: Mulai unggah file hasil kerja
+      description: |
+        Hanya pembuat dan PIC. Browser mengirim isi file langsung ke `upload_url` dengan
+        PUT dan Content-Range, lalu memanggil finish. File belum tampil sebelum itu.
       security:
         - SessionCookie: []
           CsrfHeader: []
@@ -1068,9 +1059,9 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LinkCreate' }
+            schema: { $ref: '#/components/schemas/FileCreate' }
       responses:
-        '201': { $ref: '#/components/responses/TaskResult' }
+        '201': { $ref: '#/components/responses/FileUploadResult' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1080,17 +1071,46 @@ paths:
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         default: { $ref: '#/components/responses/ServerError' }
-  /tasks/{id}/links/{link_id}:
-    delete:
+  /tasks/{id}/files/{file_id}/finish:
+    post:
       tags: [tasks]
-      operationId: deleteLink
-      summary: Hapus link
+      operationId: finishFile
+      summary: Periksa dan tampilkan file yang selesai diunggah
+      description: Aman diulang. Video baru menggantikan video lama.
       security:
         - SessionCookie: []
           CsrfHeader: []
       parameters:
         - $ref: '#/components/parameters/TaskId'
-        - $ref: '#/components/parameters/LinkId'
+        - $ref: '#/components/parameters/FileId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/files/{file_id}:
+    delete:
+      tags: [tasks]
+      operationId: deleteFile
+      summary: Hapus file
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/FileId'
         - $ref: '#/components/parameters/IfMatch'
         - $ref: '#/components/parameters/OverrideReason'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1102,6 +1122,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/files/{file_id}/content:
+    get:
+      tags: [tasks]
+      operationId: readFile
+      summary: Satu potongan isi file, maksimal 4 MiB
+      description: |
+        Selalu 206. Tanpa Range, potongan dimulai dari byte 0. Dokumen selalu dikirim
+        sebagai unduhan. Server web menyambung potongan untuk browser pada `/files/...`.
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/FileId'
+        - in: header
+          name: Range
+          description: Satu rentang `bytes=a-b` atau `bytes=a-`.
+          schema: { type: string }
+        - in: query
+          name: download
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '206':
+          description: Potongan file
+          headers:
+            Content-Range: { schema: { type: string } }
+            Content-Disposition: { schema: { type: string } }
+          content:
+            '*/*':
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '416':
+          description: Rentang di luar file (`RANGE_INVALID`)
+          headers:
+            Content-Range: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         default: { $ref: '#/components/responses/ServerError' }
   /healthz:
     servers:
@@ -1170,9 +1228,9 @@ components:
       name: comment_id
       required: true
       schema: { type: string, format: uuid }
-    LinkId:
+    FileId:
       in: path
-      name: link_id
+      name: file_id
       required: true
       schema: { type: string, format: uuid }
     IfMatch:
@@ -1416,33 +1474,46 @@ components:
         id: { type: string, format: uuid }
         label: { type: string }
         is_checked: { type: boolean }
-    TaskLink:
+    TaskFile:
       type: object
-      required:
-        - id
-        - label
-        - url
+      required: [id, name, media_type, size, uploaded_by, created_at, removed_at]
       properties:
         id: { type: string, format: uuid }
-        label: { type: string }
-        url: { type: string }
+        name: { type: string }
+        media_type: { type: string }
+        size: { type: integer, format: int64 }
+        uploaded_by: { $ref: '#/components/schemas/UserSummary' }
+        created_at: { type: string, format: date-time }
+        removed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Video sudah dihapus otomatis; isinya tidak dapat dibuka lagi.
+    FileUpload:
+      type: object
+      required: [file_id, upload_url, media_type]
+      properties:
+        file_id: { type: string, format: uuid }
+        upload_url: { type: string, description: Rahasia sesi unggah; jangan dicatat. }
+        media_type: { type: string }
     Task:
       allOf:
         - $ref: '#/components/schemas/TaskSummary'
         - type: object
-          required: [description, checklist_items, links, reviews]
+          required: [description, checklist_items, reviews, files]
           properties:
             description: { type: string, description: Teks biasa }
             checklist_items:
               type: array
               items: { $ref: '#/components/schemas/ChecklistItem' }
-            links:
-              type: array
-              items: { $ref: '#/components/schemas/TaskLink' }
             reviews:
               type: array
               description: Putaran terbaru lebih dulu.
               items: { $ref: '#/components/schemas/Review' }
+            files:
+              type: array
+              description: Hanya file yang selesai diunggah.
+              items: { $ref: '#/components/schemas/TaskFile' }
     Review:
       type: object
       required:
@@ -1613,18 +1684,13 @@ components:
           items: { type: string, format: uuid }
         expected_version: { $ref: '#/components/schemas/Version' }
         admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
-    LinkCreate:
+    FileCreate:
       type: object
       additionalProperties: false
-      required:
-        - label
-        - url
-        - expected_version
+      required: [name, size]
       properties:
-        label: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
-        url: { type: string, maxLength: 2048, pattern: '^https?://' }
-        expected_version: { $ref: '#/components/schemas/Version' }
-        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+        name: { type: string, minLength: 1, maxLength: 255, pattern: '\S' }
+        size: { type: integer, format: int64, minimum: 1, maximum: 1073741824 }
     Page:
       type: object
       required: [next_cursor, has_more]
@@ -1685,15 +1751,15 @@ components:
             properties:
               data: { type: array, items: { $ref: '#/components/schemas/Comment' } }
               page: { $ref: '#/components/schemas/Page' }
-    LinkList:
-      description: Daftar link
+    FileUploadResult:
+      description: Sesi unggah
       content:
         application/json:
           schema:
             type: object
             required: [data]
             properties:
-              data: { type: array, items: { $ref: '#/components/schemas/TaskLink' } }
+              data: { $ref: '#/components/schemas/FileUpload' }
     ActivityList:
       description: Aktivitas tim
       content:

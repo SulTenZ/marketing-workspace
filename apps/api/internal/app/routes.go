@@ -3,11 +3,13 @@ package app
 import (
 	"crypto/subtle"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"unggulmart/marketing-workspace/apps/api/internal/auth"
+	"unggulmart/marketing-workspace/apps/api/internal/drive"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 	"unggulmart/marketing-workspace/apps/api/internal/tasks"
 	"unggulmart/marketing-workspace/apps/api/internal/users"
@@ -49,11 +51,16 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 		r.Post(base+"/auth/change-password", sessions.HandleChangePassword)
 	})
 
+	// Batas waktu di bawah Deadline request agar gangguan Drive menjadi 503 yang jelas.
+	var store *drive.Client
+	if cfg.Drive.ClientID != "" {
+		store = drive.New(cfg.Drive, &http.Client{Timeout: 8 * time.Second})
+	}
 	accounts := users.NewService(pool, sessions, []byte(cfg.IdempotencySecret))
 	router.Group(func(r chi.Router) {
 		r.Use(sessions.RequireSession, auth.RequireOwnPassword)
 		r.Get(base+"/users", accounts.HandleList)
-		tasks.NewService(pool, []byte(cfg.IdempotencySecret)).Mount(r, base)
+		tasks.NewService(pool, []byte(cfg.IdempotencySecret), store, cfg.AppOrigin).Mount(r, base)
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireSupervisor)
 			r.Get(base+"/admin/users", accounts.HandleAdminList)

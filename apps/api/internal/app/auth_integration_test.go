@@ -24,6 +24,7 @@ type harness struct {
 	owner  *sql.DB
 	logs   *syncBuffer
 	origin string
+	url    string
 }
 
 type syncBuffer struct {
@@ -73,7 +74,7 @@ func newHarness(t *testing.T, change ...func(map[string]string)) *harness {
 		t.Fatal(err)
 	}
 	t.Cleanup(closePool)
-	return &harness{t, router, owner, logs, cfg.AppOrigin}
+	return &harness{t, router, owner, logs, cfg.AppOrigin, url}
 }
 
 func (h *harness) user(username, role string, mustChange bool) string {
@@ -140,6 +141,7 @@ func (r reply) want(t *testing.T, status int, code string) reply {
 }
 
 func TestLoginSessionAndCSRF(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.user("Pengguna", "staff", false)
 	c := &client{h: h}
@@ -195,6 +197,7 @@ func TestLoginSessionAndCSRF(t *testing.T) {
 }
 
 func TestLoginFailuresAreIndistinguishableAndLimited(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.user("aktif", "staff", false)
 	h.user("nonaktif", "staff", false)
@@ -249,6 +252,7 @@ func TestLoginFailuresAreIndistinguishableAndLimited(t *testing.T) {
 }
 
 func TestClientIPNeedsProxySecret(t *testing.T) {
+	t.Parallel()
 	const secret = "synthetic-proxy-value-0123456789abcdef"
 	h := newHarness(t, func(v map[string]string) { v["PROXY_SECRET"] = secret })
 	attempt := func(ip, sent string) int {
@@ -272,6 +276,7 @@ func TestClientIPNeedsProxySecret(t *testing.T) {
 }
 
 func TestSessionExpiry(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.user("pengguna", "staff", false)
 	c := &client{h: h}
@@ -294,6 +299,7 @@ func TestSessionExpiry(t *testing.T) {
 }
 
 func TestChangePasswordRotatesEverySession(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	h.user("pengguna", "staff", true)
 	a, b := &client{h: h}, &client{h: h}
@@ -327,6 +333,7 @@ func TestChangePasswordRotatesEverySession(t *testing.T) {
 }
 
 func TestPreviewCookieAndHealth(t *testing.T) {
+	t.Parallel()
 	const token = "synthetic-monitoring-token-0123456789"
 	h := newHarness(t, func(v map[string]string) {
 		v["APP_ENV"], v["APP_ORIGIN"], v["MONITORING_TOKEN"] = "preview", "https://web.example.invalid", token
@@ -351,6 +358,7 @@ func TestPreviewCookieAndHealth(t *testing.T) {
 }
 
 func TestDatabaseDownIsUnavailableNotInternal(t *testing.T) {
+	t.Parallel()
 	logs := &bytes.Buffer{}
 	h := &harness{t: t, router: FromEnvironment(lookupMap(devEnv()), logs), origin: devEnv()["APP_ORIGIN"]}
 	out := (&client{h: h}).login("pengguna", testPassword).want(t, 503, "SERVICE_UNAVAILABLE")

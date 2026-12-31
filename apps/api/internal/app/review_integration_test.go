@@ -13,6 +13,11 @@ import (
 func (c *client) working(assignee, kind string) taskReply {
 	c.h.t.Helper()
 	task := c.newTask(assignee, `,"kind":"`+kind+`"`)
+	if kind != "other" { // Isi file diuji di files_integration_test.go.
+		testutil.Exec(c.h.t, c.h.owner, `
+			INSERT INTO task_files (id, task_id, uploaded_by, name, media_type, size, drive_id, status, ready_at)
+			VALUES (gen_random_uuid(), $1, $2, 'uji', 'image/png', 1, gen_random_uuid()::text, 'ready', now())`, task.ID, assignee)
+	}
 	return c.act(task, "start", "").want(c.h.t, 200, "").task(c.h.t)
 }
 
@@ -30,6 +35,7 @@ func (c *client) decide(task taskReply, action, extra string) reply {
 const note = `,"note":"Logonya kekecilan"`
 
 func TestStaffContentNeedsSupervisor(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -78,6 +84,7 @@ func TestStaffContentNeedsSupervisor(t *testing.T) {
 }
 
 func TestVoluntaryReview(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -94,6 +101,7 @@ func TestVoluntaryReview(t *testing.T) {
 }
 
 func TestRevisionRounds(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -126,6 +134,7 @@ func TestRevisionRounds(t *testing.T) {
 }
 
 func TestReviewFreezesContent(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	_, sultanID := signedIn(h, "sultan", "supervisor")
@@ -138,6 +147,7 @@ func TestReviewFreezesContent(t *testing.T) {
 }
 
 func TestCancelAndReopen(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -165,6 +175,7 @@ func TestCancelAndReopen(t *testing.T) {
 }
 
 func TestKindCannotDodgeReview(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, _ := signedIn(h, "sultan", "supervisor")
@@ -180,6 +191,7 @@ func TestKindCannotDodgeReview(t *testing.T) {
 }
 
 func TestReassignRecalculatesReview(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -198,6 +210,7 @@ func TestReassignRecalculatesReview(t *testing.T) {
 }
 
 func TestDemotedReviewer(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	alvin, alvinID := signedIn(h, "alvin", "staff")
@@ -214,6 +227,7 @@ func TestDemotedReviewer(t *testing.T) {
 }
 
 func TestApproveCancelRace(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -235,6 +249,7 @@ func TestApproveCancelRace(t *testing.T) {
 }
 
 func TestDeactivationRacesReviewRequest(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	alvin, alvinID := signedIn(h, "alvin", "staff")

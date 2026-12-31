@@ -25,7 +25,11 @@ type taskReply struct {
 		ID, Label string
 		IsChecked bool `json:"is_checked"`
 	} `json:"checklist_items"`
-	Links []struct{ ID, URL string }
+	Files []struct {
+		ID, Name  string
+		Size      int64
+		RemovedAt *string `json:"removed_at"`
+	}
 
 	Kind           string
 	RequiresReview bool                 `json:"requires_review"`
@@ -63,6 +67,7 @@ func count(t *testing.T, h *harness, query string) string {
 const because = `,"reason":"Alasan uji"`
 
 func TestBothRolesCompleteDirectly(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
@@ -98,6 +103,7 @@ func TestBothRolesCompleteDirectly(t *testing.T) {
 }
 
 func TestTaskValidation(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	c, id := signedIn(h, "alvin", "staff")
 	for _, test := range [][2]string{
@@ -131,6 +137,7 @@ func TestTaskValidation(t *testing.T) {
 }
 
 func TestTaskPermissionsAndOverride(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, _ := signedIn(h, "sultan", "supervisor")
@@ -148,7 +155,6 @@ func TestTaskPermissionsAndOverride(t *testing.T) {
 		{"POST", path + "/checklist", `{"expected_version":2,"label":"x"}`},
 		{"PATCH", path + "/checklist/" + item, `{"expected_version":2,"is_checked":true}`},
 		{"PUT", path + "/checklist/order", `{"expected_version":2,"ordered_ids":["` + item + `"]}`},
-		{"POST", path + "/links", `{"expected_version":2,"label":"x","url":"https://example.com"}`},
 	}
 	for _, m := range mutations {
 		other.mutate(m[0], m[1], m[2]).want(t, 403, "FORBIDDEN")
@@ -170,6 +176,7 @@ func TestTaskPermissionsAndOverride(t *testing.T) {
 }
 
 func TestAssignmentInboxIsAtomicAndDeduplicated(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	_, sultanID := signedIn(h, "sultan", "supervisor")
@@ -218,6 +225,7 @@ func TestAssignmentInboxIsAtomicAndDeduplicated(t *testing.T) {
 }
 
 func TestVersionConflictHasOneWinner(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, id := signedIn(h, "alvin", "staff")
 	task := alvin.newTask(id, "")
@@ -244,6 +252,7 @@ func TestVersionConflictHasOneWinner(t *testing.T) {
 }
 
 func TestDeactivationGuardAndRace(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	alvin, alvinID := signedIn(h, "alvin", "staff")
@@ -282,7 +291,8 @@ func TestDeactivationGuardAndRace(t *testing.T) {
 	}
 }
 
-func TestChecklistLinksAndComments(t *testing.T) {
+func TestChecklistAndComments(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	c, id := signedIn(h, "alvin", "staff")
 	task := c.newTask(id, "")
@@ -320,15 +330,6 @@ func TestChecklistLinksAndComments(t *testing.T) {
 	}
 	c.do("DELETE", path+"/checklist/"+a, "", "Idempotency-Key", uuid.New().String()).want(t, 422, "VALIDATION_FAILED")
 
-	link := `{"label":"Hasil","url":"https://example.com/a","expected_version":%d}`
-	got := c.mutate("POST", path+"/links", fmt.Sprintf(link, 9)).want(t, 201, "").task(t)
-	c.mutate("POST", path+"/links", fmt.Sprintf(link, 10)).want(t, 422, "VALIDATION_FAILED")
-	c.mutate("POST", path+"/links", `{"label":"x","url":"javascript:alert(1)","expected_version":10}`).want(t, 422, "VALIDATION_FAILED")
-	if out := c.do("GET", path+"/links", "").want(t, 200, ""); !strings.Contains(out.body, "https://example.com/a") {
-		t.Fatal(out.body)
-	}
-	c.do("DELETE", path+"/links/"+got.Links[0].ID, "", "Idempotency-Key", uuid.New().String(), "If-Match", `"10"`).want(t, 200, "")
-
 	// Komentar: replay mengembalikan komentar yang sama dan versi task tetap.
 	key = uuid.New().String()
 	first := c.do("POST", path+"/comments", `{"body":"Catatan"}`, "Idempotency-Key", key).want(t, 201, "")
@@ -336,10 +337,10 @@ func TestChecklistLinksAndComments(t *testing.T) {
 		t.Fatal(again.body)
 	}
 	c.mutate("POST", path+"/comments", `{"body":" "}`).want(t, 422, "VALIDATION_FAILED")
-	if now := c.do("GET", path, "").want(t, 200, "").task(t); now.Version != 11 || now.Revision != 10 || count(t, h, "task_comments") != "1" {
+	if now := c.do("GET", path, "").want(t, 200, "").task(t); now.Version != 9 || now.Revision != 8 || count(t, h, "task_comments") != "1" {
 		t.Fatalf("%+v", now)
 	}
-	c.act(taskReply{ID: task.ID, Version: 11}, "complete", "").want(t, 200, "")
+	c.act(taskReply{ID: task.ID, Version: 9}, "complete", "").want(t, 200, "")
 
 	// Batas jumlah ditegakkan server.
 	full := c.newTask(id, "")
@@ -350,6 +351,7 @@ func TestChecklistLinksAndComments(t *testing.T) {
 }
 
 func TestArchiveKeepsStatus(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	c, id := signedIn(h, "alvin", "staff")
 	task := c.act(c.newTask(id, ""), "start", "").want(t, 200, "").task(t)
@@ -374,6 +376,7 @@ func TestArchiveKeepsStatus(t *testing.T) {
 }
 
 func TestListFiltersOverdueAndDashboard(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	_, sultanID := signedIn(h, "sultan", "supervisor")
@@ -427,6 +430,7 @@ func TestListFiltersOverdueAndDashboard(t *testing.T) {
 }
 
 func TestCommentEditAndDelete(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, _ := signedIn(h, "sultan", "supervisor")

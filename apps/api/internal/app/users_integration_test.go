@@ -42,6 +42,7 @@ func signedIn(h *harness, username, role string) (*client, string) {
 const newUser = `{"username":"baru","email":"baru@example.invalid","display_name":"Pengguna Baru","role":"staff","temporary_password":"sementara sekali"}`
 
 func TestAdminAccessRequiresSupervisorWithOwnPassword(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	staff, _ := signedIn(h, "staf", "staff")
 	h.user("sementara", "supervisor", true)
@@ -66,6 +67,7 @@ func TestAdminAccessRequiresSupervisorWithOwnPassword(t *testing.T) {
 }
 
 func TestCreateUserIsIdempotentAndForcesPasswordChange(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, adminID := signedIn(h, "admin", "supervisor")
 	key := uuid.New().String()
@@ -97,6 +99,7 @@ func TestCreateUserIsIdempotentAndForcesPasswordChange(t *testing.T) {
 }
 
 func TestUpdateUserVersionAndSessions(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	staff, id := signedIn(h, "staf", "staff")
@@ -129,6 +132,7 @@ func TestUpdateUserVersionAndSessions(t *testing.T) {
 }
 
 func TestResetPasswordRevokesSessions(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	staff, id := signedIn(h, "staf", "staff")
@@ -142,6 +146,7 @@ func TestResetPasswordRevokesSessions(t *testing.T) {
 }
 
 func TestLastSupervisorSurvivesConcurrentDemotion(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	a, idA := signedIn(h, "satu", "supervisor")
 	b, idB := signedIn(h, "dua", "supervisor")
@@ -166,6 +171,7 @@ func TestLastSupervisorSurvivesConcurrentDemotion(t *testing.T) {
 }
 
 func TestSettings(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, id := signedIn(h, "admin", "supervisor")
 	if out := admin.do("GET", "/admin/settings", "").want(t, 200, ""); !strings.Contains(out.body, `"default_reminder_time":"09:00"`) {
@@ -183,6 +189,7 @@ func TestSettings(t *testing.T) {
 }
 
 func TestPaginationAndAuditDates(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	for i := range 4 {
@@ -225,6 +232,7 @@ func TestPaginationAndAuditDates(t *testing.T) {
 }
 
 func TestAdminMutationsAreRateLimited(t *testing.T) {
+	t.Parallel()
 	h := newHarness(t)
 	admin, _ := signedIn(h, "admin", "supervisor")
 	for range 20 {

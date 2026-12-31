@@ -45,6 +45,11 @@ const (
 	AssigneeInactive       ErrorCode = "ASSIGNEE_INACTIVE"
 	ReviewRequired         ErrorCode = "REVIEW_REQUIRED"
 	SelfApprovalForbidden  ErrorCode = "SELF_APPROVAL_FORBIDDEN"
+
+	FileRequired           ErrorCode = "FILE_REQUIRED"
+	StorageFull            ErrorCode = "STORAGE_FULL"
+	FileStorageUnavailable ErrorCode = "FILE_STORAGE_UNAVAILABLE"
+	RangeInvalid           ErrorCode = "RANGE_INVALID"
 )
 
 // Error membuat kode katalog dapat dikembalikan langsung oleh service.
@@ -54,7 +59,8 @@ func (c ErrorCode) Error() string { return string(c) }
 type Problem struct {
 	Code       ErrorCode
 	Fields     map[string]string
-	RetryAfter int // detik
+	RetryAfter int    // detik
+	Cause      string // hanya untuk log; tidak boleh memuat rahasia
 }
 
 func (p *Problem) Error() string { return string(p.Code) }
@@ -130,6 +136,14 @@ func errorInfo(code ErrorCode) (ErrorCode, int, string) {
 		return code, http.StatusConflict, "Konten dan flyer dari Staff harus disetujui Supervisor."
 	case SelfApprovalForbidden:
 		return code, http.StatusForbidden, "Anda tidak dapat menyetujui pekerjaan sendiri."
+	case FileRequired:
+		return code, http.StatusConflict, "Unggah file hasil kerja sebelum meminta review."
+	case StorageFull:
+		return code, http.StatusConflict, "Ruang penyimpanan file hampir habis. Hubungi Supervisor."
+	case FileStorageUnavailable:
+		return code, http.StatusServiceUnavailable, "Penyimpanan file sedang tidak tersedia. Coba lagi nanti."
+	case RangeInvalid:
+		return code, http.StatusRequestedRangeNotSatisfiable, "Bagian file yang diminta tidak tersedia."
 	case RateLimited:
 		return code, http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi nanti."
 	case RequestTimeout:
@@ -168,6 +182,9 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 	var connect *pgconn.ConnectError
 	switch {
 	case errors.As(err, &problem):
+		if problem.Cause != "" {
+			noteCause(r.Context(), problem.Cause)
+		}
 	case errors.As(err, &code):
 		problem = &Problem{Code: code}
 	case errors.As(err, &pg):

@@ -60,17 +60,3 @@ func TestAllowedActions(t *testing.T) {
 		}
 	}
 }
-
-func TestCheckURL(t *testing.T) {
-	for value, valid := range map[string]bool{
-		"https://drive.example.com/a?b=c#d": true, "http://example.com": true, "https://example.com/é": true,
-		"javascript:alert(1)": false, "ftp://example.com": false, "//example.com": false, "https://": false, "https:example.com": false,
-		"HTTPS://example.com": false, "https://exa mple.com": false, "https://example.com/a b": false, "https://example.com/\n": false, "": false,
-	} {
-		fields := map[string]string{}
-		checkURL(fields, value)
-		if (len(fields) == 0) != valid {
-			t.Errorf("%q: %v", value, fields)
-		}
-	}
-}

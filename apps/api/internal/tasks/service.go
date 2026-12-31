@@ -13,17 +13,20 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"unggulmart/marketing-workspace/apps/api/internal/command"
+	"unggulmart/marketing-workspace/apps/api/internal/drive"
 	"unggulmart/marketing-workspace/apps/api/internal/notifications"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 )
 
 type Service struct {
-	pool *pgxpool.Pool
-	key  []byte
+	pool   *pgxpool.Pool
+	key    []byte
+	drive  *drive.Client // nil: penyimpanan file belum dikonfigurasi
+	origin string
 }
 
-func NewService(pool *pgxpool.Pool, idempotencySecret []byte) *Service {
-	return &Service{pool, idempotencySecret}
+func NewService(pool *pgxpool.Pool, idempotencySecret []byte, store *drive.Client, origin string) *Service {
+	return &Service{pool, idempotencySecret, store, origin}
 }
 
 type deleteFunc func(ctx context.Context, cmd command.Command, id, childID string, version int64, override string) (Task, error)
@@ -37,7 +40,7 @@ type entry struct {
 // guard adalah syarat mutasi pada task yang sudah ada.
 type guard struct {
 	action   Action
-	version  int64 // 0: aksi tidak memakai versi (komentar)
+	version  int64 // 0: klien tidak mengirim versi (komentar dan unggahan)
 	reason   string
 	override string
 	// revises berarti hasil kerja berubah sehingga content_revision naik.
@@ -105,6 +108,9 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 			// Staff tidak dapat menghindari review wajib dengan mengganti tipe.
 			if published(before.Kind) && !published(next.Kind) && !actor.supervisor {
 				return entry{}, httpx.Forbidden
+			}
+			if before.Kind != next.Kind && len(activeFiles(t)) > 0 {
+				return entry{}, httpx.Invalid(map[string]string{"kind": "Hapus file tugas sebelum mengganti tipenya."})
 			}
 			if before.AssigneeID != next.AssigneeID {
 				if err := lockAssignee(ctx, tx, next.AssigneeID); err != nil {
@@ -285,36 +291,6 @@ func findItem(t *Task, id string) (Item, error) {
 	return t.Items[i], nil
 }
 
-func (s *Service) AddLink(ctx context.Context, cmd command.Command, id, label, url string, version int64, override string) (Task, error) {
-	fields := map[string]string{}
-	checkText(fields, "label", label, 1, maxLinkLabel)
-	checkURL(fields, url)
-	return s.change(ctx, cmd, id, guard{action: Edit, version: version, override: override, revises: true}, fields,
-		func(tx pgx.Tx, actor viewer, t *Task) (entry, error) {
-			if len(t.Links) >= maxLinks {
-				return entry{}, httpx.Invalid(map[string]string{"url": fmt.Sprintf("Maksimal %d link per tugas.", maxLinks)})
-			}
-			if slices.ContainsFunc(t.Links, func(l Link) bool { return l.URL == url }) {
-				return entry{}, httpx.Invalid(map[string]string{"url": "Link ini sudah ada pada tugas."})
-			}
-			_, err := tx.Exec(ctx, `INSERT INTO task_links (id, task_id, label, url, added_by) VALUES ($1, $2, $3, $4, $5)`,
-				uuid.New().String(), id, label, url, actor.id)
-			return entry{action: "link.add", after: map[string]any{"label": label, "url": url}}, err
-		})
-}
-
-func (s *Service) DeleteLink(ctx context.Context, cmd command.Command, id, linkID string, version int64, override string) (Task, error) {
-	return s.change(ctx, cmd, id, guard{action: Edit, version: version, override: override, revises: true}, nil,
-		func(tx pgx.Tx, _ viewer, t *Task) (entry, error) {
-			i := slices.IndexFunc(t.Links, func(l Link) bool { return l.ID == linkID })
-			if i < 0 {
-				return entry{}, httpx.NotFound
-			}
-			_, err := tx.Exec(ctx, `DELETE FROM task_links WHERE id = $1`, linkID)
-			return entry{action: "link.delete", before: map[string]any{"label": t.Links[i].Label, "url": t.Links[i].URL}}, err
-		})
-}
-
 // change memvalidasi field lalu menjalankan mutasi berversi yang mengembalikan task terkini.
 func (s *Service) change(ctx context.Context, cmd command.Command, id string, g guard, fields map[string]string, apply func(pgx.Tx, viewer, *Task) (entry, error)) (Task, error) {
 	if fields == nil {
@@ -369,7 +345,7 @@ func onTask(ctx context.Context, id string, g guard, apply func(pgx.Tx, viewer, 
 			}
 			change.after["admin_override"] = true
 		}
-		if g.version != 0 {
+		if g.version != 0 || g.revises {
 			_, err = tx.Exec(ctx, `
 				UPDATE tasks SET version = version + 1, content_revision = content_revision + $2, updated_at = now() WHERE id = $1`,
 				id, map[bool]int{true: 1}[g.revises])

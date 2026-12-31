@@ -41,7 +41,7 @@ func TestMigrateEmptyDatabaseAndRerun(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	tables := testutil.Scalar(t, conn, `SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'`)
-	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_links,task_reviews,tasks,users,workspace_settings" {
+	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_files,task_reviews,tasks,users,workspace_settings" {
 		t.Fatal(tables)
 	}
 	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('event_id', 'reminder_id')`) != "0" {
@@ -285,7 +285,8 @@ func TestTaskConstraints(t *testing.T) {
 		"reviewer sama dengan PIC": `UPDATE tasks SET reviewer_id = assignee_id`,
 		"tipe liar":                `UPDATE tasks SET kind = 'reels'`,
 		"arsip tanpa pelaku":       `UPDATE tasks SET archived_at = now()`,
-		"link berbahaya":           `INSERT INTO task_links (id, task_id, label, url, added_by) VALUES (gen_random_uuid(), '` + opKey + `', 'x', 'javascript:alert(1)', '` + userA + `')`,
+		"file siap tanpa waktu":    `INSERT INTO task_files (id, task_id, uploaded_by, name, media_type, size, drive_id, status) VALUES (gen_random_uuid(), '` + opKey + `', '` + userA + `', 'x', 'image/png', 1, 'd', 'ready')`,
+		"file kosong":              `INSERT INTO task_files (id, task_id, uploaded_by, name, media_type, size, drive_id) VALUES (gen_random_uuid(), '` + opKey + `', '` + userA + `', 'x', 'image/png', 0, 'd')`,
 	} {
 		if _, err := conn.Exec(query); sqlState(err) != "23514" {
 			t.Errorf("%s: got %v, want 23514", name, err)

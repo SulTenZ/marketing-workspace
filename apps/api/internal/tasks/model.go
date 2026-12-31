@@ -1,9 +1,8 @@
-// Package tasks menjalankan aturan pekerjaan tim: CRUD, izin, checklist, komentar, link,
+// Package tasks menjalankan aturan pekerjaan tim: CRUD, izin, checklist, komentar, file,
 // dan state machine penyelesaian serta review.
 package tasks
 
 import (
-	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,10 +15,7 @@ const (
 	maxDescription = 20000
 	maxText        = 5000 // komentar dan alasan
 	maxLabel       = 500
-	maxLinkLabel   = 160
-	maxURL         = 2048
 	maxChecklist   = 100
-	maxLinks       = 20
 )
 
 type Person struct {
@@ -69,8 +65,8 @@ type Task struct {
 	Summary
 	Description string   `json:"description"`
 	Items       []Item   `json:"checklist_items"`
-	Links       []Link   `json:"links"`
 	Reviews     []Review `json:"reviews"` // putaran terbaru lebih dulu
+	Files       []File   `json:"files"`
 }
 
 type Review struct {
@@ -90,10 +86,15 @@ type Item struct {
 	IsChecked bool   `json:"is_checked"`
 }
 
-type Link struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	URL   string `json:"url"`
+// File berisi file siap; RemovedAt terisi bila video sudah dihapus otomatis.
+type File struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	MediaType  string     `json:"media_type"`
+	Size       int64      `json:"size"`
+	UploadedBy Person     `json:"uploaded_by"`
+	CreatedAt  time.Time  `json:"created_at"`
+	RemovedAt  *time.Time `json:"removed_at"`
 }
 
 type Comment struct {
@@ -210,16 +211,6 @@ func checkText(fields map[string]string, name, value string, min, max int) {
 		fields[name] = "Wajib diisi."
 	case n > max:
 		fields[name] = "Terlalu panjang."
-	}
-}
-
-func checkURL(fields map[string]string, value string) {
-	parsed, err := url.Parse(value)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" ||
-		!strings.HasPrefix(value, parsed.Scheme+"://") || strings.ContainsFunc(value, func(r rune) bool { return r <= ' ' }) {
-		fields["url"] = "Gunakan alamat lengkap yang diawali https:// atau http://."
-	} else if utf8.RuneCountInString(value) > maxURL {
-		fields["url"] = "Terlalu panjang."
 	}
 }
 
