@@ -127,7 +127,7 @@ for (const [name, width] of [
 		for (const path of ['/', '/settings/profile', '/settings/users', '/settings/workspace']) {
 			await page.goto(path);
 			await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-			await expect(page.getByRole('navigation')).toHaveCount(1);
+			await expect(page.getByRole('navigation', { name: /^Menu utama/ })).toHaveCount(1);
 			await page.waitForLoadState('networkidle');
 			expect(
 				await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

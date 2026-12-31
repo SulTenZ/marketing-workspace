@@ -7,8 +7,9 @@
 	import TextAreaField from '#lib/components/feedback/text-area-field.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { getSession } from '#lib/features/auth/session.svelte.js';
-	import { FormState } from '#lib/shared/form.svelte.js';
-	import { fromInputs, toInputs } from './deadline.js';
+	import { FormState, mergeDraft } from '#lib/shared/form.svelte.js';
+	import { addDays, scheduleLabel } from '#lib/features/events/schedule.js';
+	import { fromInputs, todayWita, toInputs } from './deadline.js';
 	import {
 		activePeople,
 		kindLabel,
@@ -20,9 +21,15 @@
 
 	let {
 		task,
+		event = null,
 		onclose,
 		onsaved
-	}: { task: Task | null; onclose: () => void; onsaved: (task: Task) => void } = $props();
+	}: {
+		task: Task | null;
+		event?: { id: string; title: string } | null;
+		onclose: () => void;
+		onsaved: (task: Task) => void;
+	} = $props();
 
 	const session = getSession();
 	const form = new FormState();
@@ -32,6 +39,7 @@
 		description: from?.description ?? '',
 		assignee_id: from?.assignee.id ?? session.user!.id,
 		priority: from?.priority ?? ('medium' as const),
+		event_id: (from ? from.event?.id : event?.id) ?? '',
 		...toInputs(from ?? {})
 	});
 	type Draft = ReturnType<typeof toDraft>;
@@ -43,6 +51,7 @@
 	let draft = $state(toDraft(task));
 	let reason = $state('');
 	let people = $state.raw<Person[]>([]);
+	let events = $state.raw<{ id: string; title: string }[]>([]);
 	let notes = $state.raw<Partial<Draft>>({});
 	const dirty = $derived(JSON.stringify(draft) !== JSON.stringify(toDraft(base)));
 	const errors = $derived(form.error?.fields ?? {});
@@ -71,6 +80,36 @@
 	);
 	const nameOf = (id?: string) => options.find(({ value }) => value === id)?.label;
 
+	const eventOptions = $derived.by(() => {
+		const known = [...events];
+		for (const linked of [base?.event, event]) {
+			if (linked && !known.some(({ id }) => id === linked.id)) known.unshift(linked);
+		}
+		return [
+			{ value: '', label: 'Tanpa event' },
+			...known.map(({ id, title }) => ({ value: id, label: title }))
+		];
+	});
+
+	/** Event yang baru lewat tetap ditawarkan, misalnya untuk tugas rekap. */
+	async function loadEvents() {
+		try {
+			const start = addDays(todayWita(), -30);
+			// shortcut: 100 event terbaru; ganti dengan pencarian bila tim melebihinya.
+			const { data } = await session.api.GET('/events', {
+				params: { query: { start, limit: 100 } }
+			});
+			events = data!.data.map(({ id, title, ...schedule }) => ({
+				id,
+				title: `${title} (${scheduleLabel(schedule)})`
+			}));
+		} catch (error) {
+			if (!(error instanceof ApiError)) throw error;
+			toast.error('Daftar event tidak dapat dimuat.');
+		}
+	}
+	void loadEvents();
+
 	async function loadPeople() {
 		try {
 			people = await activePeople(session);
@@ -91,6 +130,7 @@
 			...(draft.description !== before.description && { description: draft.description }),
 			...(draft.assignee_id !== before.assignee_id && { assignee_id: draft.assignee_id }),
 			...(draft.priority !== before.priority && { priority: draft.priority }),
+			...(draft.event_id !== before.event_id && { event_id: draft.event_id || null }),
 			...(deadline && fromInputs(draft.date, draft.time))
 		};
 	}
@@ -122,6 +162,7 @@
 							description: draft.description,
 							assignee_id: draft.assignee_id,
 							priority: draft.priority,
+							event_id: draft.event_id || null,
 							...fromInputs(draft.date, draft.time)
 						}
 					});
@@ -138,16 +179,7 @@
 			const { data } = await session.api.GET('/tasks/{id}', {
 				params: { path: { id: base!.id } }
 			});
-			const old = toDraft(base);
-			const next = toDraft(data!.data);
-			const conflicts: Record<string, string> = {};
-			for (const name of Object.keys(next) as (keyof Draft)[]) {
-				if (draft[name] === old[name]) Object.assign(draft, { [name]: next[name] });
-				else if (next[name] !== old[name] && next[name] !== draft[name]) {
-					conflicts[name] = next[name] || '(kosong)';
-				}
-			}
-			notes = conflicts;
+			notes = mergeDraft(draft, toDraft(base), toDraft(data!.data));
 			base = data!.data;
 			form.error = null;
 		} catch (error) {
@@ -155,7 +187,8 @@
 			form.error = error;
 		}
 	}
-	const note = (value?: string) => (value ? `Di server sekarang: ${value}` : undefined);
+	const note = (value?: string) =>
+		value === undefined ? undefined : `Di server sekarang: ${value || '(kosong)'}`;
 </script>
 
 <FormDialog
@@ -223,6 +256,16 @@
 			hint={note(notes.time) ?? 'Kosong berarti sampai akhir hari.'}
 		/>
 	</div>
+	<SelectField
+		label="Event terkait (opsional)"
+		bind:value={draft.event_id}
+		error={errors.event_id}
+		hint={note(
+			notes.event_id &&
+				(eventOptions.find(({ value }) => value === notes.event_id)?.label ?? 'lain')
+		)}
+		options={eventOptions}
+	/>
 	{#if base?.needs_override_reason}
 		<TextAreaField
 			label="Alasan perubahan"

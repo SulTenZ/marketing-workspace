@@ -21,6 +21,8 @@ export function toInputs({ due_date, due_at }: Deadline): { date: string; time: 
 	return { date: `${part.year}-${part.month}-${part.day}`, time: `${part.hour}:${part.minute}` };
 }
 
+export const todayWita = () => toInputs({ due_at: new Date().toISOString() }).date;
+
 export function fromInputs(date: string, time: string) {
 	return date && time
 		? { due_date: null, due_at: `${date}T${time}:00+08:00` }

@@ -35,17 +35,17 @@ Angka `Selesai/Total` hanya menghitung baris implementasi Mx-NN, tidak termasuk 
 | M1 — Foundation, database, auth | DONE | 11/11 | 100% | M1-GATE: DONE |
 | M2 — Task & Direct Completion | DONE | 8/8 | 100% | M2-GATE: DONE |
 | M3 — Review dan file | DONE | 8/8 | 100% | M3-GATE: DONE |
-| M4 — Marketing & Dual Calendar | TODO | 0/6 | 0% | M4-GATE: TODO |
+| M4 — Marketing & Dual Calendar | VERIFY | 3/6 | 50% | M4-GATE: VERIFY |
 | M5 — Event Reminder | TODO | 0/6 | 0% | M5-GATE: TODO |
 | M6 — PWA & Push | TODO | 0/6 | 0% | M6-GATE: TODO |
 | M7 — Hardening & Production | TODO | 0/8 | 0% | M7-GATE: TODO |
-| **Total implementasi** | **IN_PROGRESS** | **27/53** | **50,9%** | **3/7 gate selesai** |
+| **Total implementasi** | **IN_PROGRESS** | **30/53** | **56,6%** | **3/7 gate selesai** |
 
 ## Fokus sesi berikutnya
 
 | Task | Aksi berikutnya | PIC | Hambatan aktual |
 |---|---|---|---|
-| M4-01 | Mulai kalender dan event | — | Tidak ada |
+| DEC-003 | Pilih referensi Hijriyah Kemenag atau cukup perkiraan | Pemilik | M4-GATE menunggu keputusan ini |
 
 Jangan mengisi tanggal selesai, hasil test, nama branch/commit, atau penerimaan pengguna yang belum terjadi. Tidak ada target tanggal rilis sampai kapasitas pelaksana diketahui.
 
@@ -172,13 +172,13 @@ Sumber: PRD §24 dan bagian domain terkait; AGENTS serta architecture berlaku pa
 
 | ID | Status | Task | Dependensi | Kriteria selesai | PIC | Bukti / catatan |
 |---|---|---|---|---|---|---|
-| M4-01 | TODO | Schema event dan event API | M3-GATE | Calendar_events beserta tasks.event_id/audit_logs.event_id/notifications.event_id dan FK/index; CHECK inbox diperluas menjadi tepat satu task/event. All-day/timed union, exclusive end, category/scale/PIC, version/audit, archive/restore; relasi task tanpa cascade archive; upgrade migration diuji. | — | — |
-| M4-02 | TODO | Linked tasks, progress dan guard akun | M4-01 | Linked summary hanya non-archived; tanpa task bukan 0%; event mendatang/berlangsung mencegah deaktivasi PIC sampai dialihkan. | — | — |
-| M4-03 | TODO | Calendar read projection dan WITA | M4-02 | Task deadline tidak membuat event record; range ≤93 hari, overlap/filter, date-only/timed/overdue dan ID projection benar. | — | — |
-| M4-04 | TODO | Provider Hijriyah dan data provenance | M4-03 | Referensi Indonesia diverifikasi dengan URL/hash/cakupan/fixtures; dataset di calendar-data/, provenance di CALENDAR-DATA.md pada root; fallback tabular berlabel; dataset runtime terpaket, bukan HTTP per request. OQ-06 (DEC-003) terjawab sebelum gate M4. | — | — |
-| M4-05 | TODO | Event UI dan FullCalendar | M4-03, M4-04 | Month/week, filters, event detail/forms/progress; lifecycle destroy; WITA benar pada timezone perangkat berbeda, metadata Hijriyah terlihat. | — | — |
-| M4-06 | TODO | Acceptance kalender | M4-05 | Date-only/all-day/timed, akhir bulan/tahun, arsip, linked task; fallback/dataset QA dan perubahan referensi tidak menggeser Gregorian lulus. | — | — |
-| M4-GATE | TODO | Acceptance milestone | Seluruh task M4 | Event dan task projection tanpa duplikat; WITA/date union benar; provenance/fallback Hijriyah serta Gregorian tetap lulus. | — | — |
+| M4-01 | DONE | Schema event dan event API | M3-GATE | Calendar_events beserta tasks.event_id/audit_logs.event_id/notifications.event_id dan FK/index; CHECK inbox diperluas menjadi tepat satu task/event. All-day/timed union, exclusive end, category/scale/PIC, version/audit, archive/restore; relasi task tanpa cascade archive; upgrade migration diuji. | Claude Code | 2026-12-31 WITA: db/migrations/00005_events.sql, internal/events. PASS test:db: CHECK jadwal, izin, override, replay, versi, arsip, dan upgrade dari M3. ADR-018. |
+| M4-02 | DONE | Linked tasks, progress dan guard akun | M4-01 | Linked summary hanya non-archived; tanpa task bukan 0%; event mendatang/berlangsung mencegah deaktivasi PIC sampai dialihkan. | Claude Code | 2026-12-31 WITA: Label event pada tugas, progres, dan guard akun. PASS test:db termasuk balapan deaktivasi melawan pembuatan event. |
+| M4-03 | DONE | Calendar read projection dan WITA | M4-02 | Task deadline tidak membuat event record; range ≤93 hari, overlap/filter, date-only/timed/overdue dan ID projection benar. | Claude Code | 2026-12-31 WITA: internal/events/calendar.go. PASS test:db: batas tengah malam WITA, akhir bulan, 93 hari, filter, terlambat, dan ID proyeksi. |
+| M4-04 | VERIFY | Provider Hijriyah dan data provenance | M4-03 | Referensi Indonesia diverifikasi dengan URL/hash/cakupan/fixtures; dataset di calendar-data/, provenance di CALENDAR-DATA.md pada root; fallback tabular berlabel; dataset runtime terpaket, bukan HTTP per request. OQ-06 (DEC-003) terjawab sebelum gate M4. | Claude Code | 2026-12-31 WITA: Rumus tabular civil berlabel perkiraan, cocok dengan ICU untuk 36.525 hari; CALENDAR-DATA.md. Referensi Kemenag belum ada; menunggu DEC-003. |
+| M4-05 | VERIFY | Event UI dan FullCalendar | M4-03, M4-04 | Month/week, filters, event detail/forms/progress; lifecycle destroy; WITA benar pada timezone perangkat berbeda, metadata Hijriyah terlihat. | Claude Code | 2026-12-31 WITA: Kalender bulan/minggu, form dan halaman event, event terdekat di Beranda. PASS e2e dengan browser America/New_York. Menunggu M4-04. |
+| M4-06 | VERIFY | Acceptance kalender | M4-05 | Date-only/all-day/timed, akhir bulan/tahun, arsip, linked task; fallback/dataset QA dan perubahan referensi tidak menggeser Gregorian lulus. | Claude Code | 2026-12-31 WITA: PASS quality, test:db, dan test:e2e lokal. Belum diuji di preview; QA dataset menunggu DEC-003. |
+| M4-GATE | VERIFY | Acceptance milestone | Seluruh task M4 | Event dan task projection tanpa duplikat; WITA/date union benar; provenance/fallback Hijriyah serta Gregorian tetap lulus. | Claude Code | 2026-12-31 WITA: Menunggu DEC-003 dan uji preview. |
 
 ## M5 — Event Reminder
 
@@ -267,5 +267,6 @@ Jika task dipecah, pertahankan ID induk dan gunakan suffix `M2-03a`/`M2-03b`, de
 | 2026-12-30 | M2-01–M2-08, M2-GATE | Claude Code menyelesaikan schema, API, dan UI task beserta Beranda, lalu memasangnya di preview. M2-01, M2-02, M2-03, M2-06, M2-07 → DONE; M2-04, M2-05, M2-08 dan gate → VERIFY; DEC-006 → DONE. | PASS quality, test:db, test:e2e, security, audit, CI, dan e2e preview; ADR-014. Progres 16/53 (30,2%); M2 5/8; 1/7 gate. Dataset 10.000 task (M7-03), HP nyata, dan screen reader belum diuji. Berikutnya konfirmasi DEC-009/DEC-010, lalu M3-01. |
 | 2026-12-31 | M2, M3 | Claude Code menyelesaikan tipe tugas, review wajib/sukarela, file hasil kerja di Google Drive, edit/hapus komentar, dan pembersihan harian. Pemilik memutuskan DEC-008, DEC-009, DEC-010; M2-GATE dan M3-GATE → DONE. | PASS quality, test:db, test:e2e, security, CI, dan e2e preview; ADR-015, ADR-016. Progres 27/53 (50,9%); 3/7 gate. Belum terbukti: izin Drive lebih dari 7 hari, unduhan lebih dari 300 detik di Vercel, iPhone, dan UAT akun asli. Berikutnya M4-01. |
 | 2026-12-31 | M3 | Video diputar langsung dari Google Drive lewat tautan, bukan lewat Vercel (ADR-017), setelah kuota transfer Hobby terlampaui. | PASS quality, test:db, test:e2e lokal; pemutar Google asli dengan CSP aplikasi. Belum diuji di preview dan HP. |
+| 2026-12-31 | M4 | Claude Code menyelesaikan event, tugas terkait, kalender bulan/minggu, tanggal Hijriyah perkiraan, dan event terdekat di Beranda. M4-01, M4-02, M4-03 → DONE; M4-04, M4-05, M4-06 dan gate → VERIFY. | PASS quality, test:db, test:e2e lokal; ADR-018. Progres 30/53 (56,6%); 3/7 gate. Belum diuji di preview dan HP nyata; migration 00005 belum diterapkan di Neon. |
 
 Tambahkan satu baris ringkas per perubahan bermakna; status terkini tetap di tabel task. Log tidak menggantikan bukti. Saat bug membuka kembali pekerjaan DONE, ubah task terdampak ke TODO/IN_PROGRESS/BLOCKED sesuai kondisi, tautkan BUG, hitung ulang ringkasan, dan buka kembali gate bila acceptance milestone tidak lagi terpenuhi. Gate yang dibuka kembali menahan milestone lanjutan sampai dampaknya dinilai.

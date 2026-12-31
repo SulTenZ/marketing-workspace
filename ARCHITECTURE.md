@@ -286,7 +286,7 @@ Instant disimpan `timestamptz`; tanggal sipil memakai `date`. Seluruh domain mem
 
 FullCalendar dibuat pada client mount dan dihancurkan saat unmount. Tombol/drag event tetap memanggil mutation tervalidasi backend. Task Done dapat tampil redup; archived tersembunyi default. Progress event dihitung dari linked task non-archived, bukan disimpan sebagai status event baru.
 
-Provider Hijriyah berada di backend pada area kalender/events. Data awal bulan Indonesia disimpan berversi dalam calendar-data/ dengan provenance pada CALENDAR-DATA.md di root, lalu disertakan sebagai asset runtime melalui mekanisme build yang teruji, misalnya generated embedded data. Jangan mengandalkan working directory repository tersedia di function deployment.
+Provider Hijriyah berada di backend pada area kalender/events. Per M4 hanya fallback tabular yang tersedia; dataset resmi menunggu DEC-003. Bila dataset dipakai, data awal bulan Indonesia disimpan berversi dalam calendar-data/ dengan provenance pada CALENDAR-DATA.md di root, lalu disertakan sebagai asset runtime melalui mekanisme build yang teruji, misalnya generated embedded data. Jangan mengandalkan working directory repository tersedia di function deployment.
 
 API mengirim pemetaan harian dan metadata source/source_version/is_estimate. Jika referensi belum ada atau di luar cakupan, gunakan fallback tabular deterministik berlabel perkiraan. Frontend tidak menghitung kalender tandingan. Batas hari pemetaan adalah 00.00 WITA; kalender bukan jadwal ibadah. Update dataset tidak menggeser event Gregorian; agenda hari besar diperbarui manual mengikuti keputusan resmi.
 

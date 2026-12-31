@@ -260,3 +260,21 @@ Tanggal: 31 Desember 2026 WITA. Status: dipakai; menggantikan jalur putar video 
 **Hasil uji.** Video 10 detik berukuran 2,5 MB diputar di Chrome tanpa login, baik di halaman Drive maupun di dalam iframe dengan CSP aplikasi, dan dapat diunduh. Google memerlukan sekitar 2,5 menit untuk memprosesnya sebelum dapat diputar.
 
 **Belum terbukti.** Lama proses untuk video besar, pemutaran di HP, dan browser yang memblokir isi pihak ketiga.
+
+## ADR-018 — Event dan kalender
+
+Tanggal: 31 Desember 2026 WITA. Status: dipakai.
+
+**Riwayat event di `audit_logs`.** Event memakai tabel audit yang sama dengan administrasi, ditandai `event_id`. Halaman audit Supervisor hanya menampilkan baris tanpa `event_id`; riwayat event tampil di halaman event. Feed "Aktivitas tim terbaru" di Beranda tetap hanya berisi aktivitas tugas.
+
+**Satu transaksi mutasi.** Serialisasi key idempotency, pemeriksaan ulang akun, dan penanganan deadlock dipindahkan ke `command.Transact` agar tugas dan event memakai jalur yang sama.
+
+**Arah dependensi.** Package `events` memakai tipe dari `tasks`. Sebaliknya `tasks` hanya membaca tabel `calendar_events` lewat SQL, untuk label event dan event terdekat di Beranda.
+
+**FullCalendar 7.** Paket `fullcalendar` 7.2.0 (MIT) dengan tampilan bulan dan minggu standar. Versi ini memerlukan `temporal-polyfill`. Tombol navigasi memakai komponen aplikasi, dan bulan, tampilan, serta filter disimpan di URL. Geser event dengan mouse tidak diaktifkan.
+
+**Tanggal Hijriyah.** Dihitung backend dengan rumus dan selalu berlabel perkiraan; lihat [CALENDAR-DATA.md](CALENDAR-DATA.md). Keputusan memakai referensi Kementerian Agama menunggu DEC-003.
+
+**Menu di HP.** Menu bawah memuat Beranda, Tugas, Kalender, dan Profil. Pengguna dan Pengaturan dibuka Supervisor dari Profil karena enam label tidak muat.
+
+**Batas yang diketahui.** Event arsip dengan PIC nonaktif baru dapat dipulihkan setelah akunnya aktif lagi. Pilihan event di form tugas memuat paling banyak 100 event yang belum berakhir lebih dari 30 hari.

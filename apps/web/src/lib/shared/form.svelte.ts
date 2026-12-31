@@ -38,3 +38,13 @@ export class FormState {
 		}
 	}
 }
+
+/** Menerapkan data terbaru pada isian yang belum disentuh; mengembalikan nilai server yang bentrok. */
+export function mergeDraft<T extends Record<string, unknown>>(draft: T, old: T, next: T) {
+	const conflicts: Partial<T> = {};
+	for (const name of Object.keys(next) as (keyof T)[]) {
+		if (draft[name] === old[name]) draft[name] = next[name];
+		else if (next[name] !== old[name] && next[name] !== draft[name]) conflicts[name] = next[name];
+	}
+	return conflicts;
+}

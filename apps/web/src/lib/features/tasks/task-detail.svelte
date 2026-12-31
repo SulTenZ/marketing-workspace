@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
 	import type { components } from '#lib/api/generated/schema.js';
 	import { ApiError } from '#lib/api/errors.js';
 	import LoadError from '#lib/components/feedback/load-error.svelte';
@@ -130,6 +131,16 @@
 			</dd>
 			<dt class="text-muted-foreground">Tenggat</dt>
 			<dd>{deadlineLabel(task)}</dd>
+			{#if task.event}
+				<dt class="text-muted-foreground">Event</dt>
+				<dd class="wrap-anywhere">
+					<a
+						href={resolve('/(app)/events/[id]', { id: task.event.id })}
+						class="rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+						>{task.event.title}{task.event.is_archived ? ' (diarsipkan)' : ''}</a
+					>
+				</dd>
+			{/if}
 			{#if task.completed_at && task.completed_by}
 				<dt class="text-muted-foreground">Diselesaikan</dt>
 				<dd class="wrap-anywhere">

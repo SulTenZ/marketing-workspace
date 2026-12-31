@@ -29,7 +29,8 @@ const fieldLabel: Record<string, string> = {
 	assignee_id: 'penanggung jawab',
 	priority: 'prioritas',
 	due_date: 'tenggat',
-	due_at: 'tenggat'
+	due_at: 'tenggat',
+	event_id: 'event terkait'
 };
 
 /** Ringkasan field yang berubah; nilai lengkap tetap tersimpan di server. */

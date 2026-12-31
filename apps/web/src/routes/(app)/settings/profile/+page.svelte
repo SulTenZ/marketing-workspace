@@ -26,6 +26,12 @@
 	</dl>
 	<p class="mt-3 text-sm text-muted-foreground">Nama, email, dan peran diubah oleh Supervisor.</p>
 {/if}
+{#if session.user?.role === 'supervisor'}
+	<nav aria-label="Administrasi" class="mt-6 flex flex-wrap gap-3 md:hidden">
+		<Button variant="outline" href={resolve('/(app)/settings/users')}>Pengguna</Button>
+		<Button variant="outline" href={resolve('/(app)/settings/workspace')}>Pengaturan</Button>
+	</nav>
+{/if}
 <div class="mt-6 grid max-w-lg gap-3">
 	<FormError message={form.message} />
 	<div class="flex flex-wrap gap-3">

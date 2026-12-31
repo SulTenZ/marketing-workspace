@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const password = process.env.E2E_PASSWORD!;
 
@@ -9,11 +9,20 @@ export async function signIn(page: Page, username: string, secret = password) {
 	await page.getByRole('button', { name: 'Masuk' }).click();
 }
 
+type State = Awaited<ReturnType<BrowserContext['storageState']>>;
+const signedIn = new Map<string, State>();
+
+/** Login sekali per akun; seluruh test berasal dari satu IP dan login dibatasi 30 kali per 15 menit. */
 export async function open(browser: Browser, username: string, path = '/') {
-	const page = await (await browser.newContext()).newPage();
+	const storageState = signedIn.get(username);
+	const context = await browser.newContext({ storageState });
+	const page = await context.newPage();
 	await page.goto(path);
-	await signIn(page, username);
-	await page.waitForURL((url) => url.pathname !== '/login');
+	if (!storageState) {
+		await signIn(page, username);
+		await page.waitForURL((url) => url.pathname !== '/login');
+		signedIn.set(username, await context.storageState());
+	}
 	return page;
 }
 

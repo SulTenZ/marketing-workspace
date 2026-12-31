@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import CalendarIcon from '@lucide/svelte/icons/calendar-days';
 	import ListTodoIcon from '@lucide/svelte/icons/list-todo';
 	import HouseIcon from '@lucide/svelte/icons/house';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
@@ -15,6 +16,7 @@
 	const links = $derived([
 		{ href: resolve('/(app)'), label: 'Beranda', icon: HouseIcon },
 		{ href: resolve('/(app)/tasks'), label: 'Tugas', icon: ListTodoIcon },
+		{ href: resolve('/(app)/calendar'), label: 'Kalender', icon: CalendarIcon },
 		{ href: resolve('/(app)/settings/profile'), label: 'Profil', icon: UserIcon },
 		...(user.role === 'supervisor'
 			? [
@@ -25,8 +27,8 @@
 	]);
 </script>
 
-{#snippet navigation(itemClass: string)}
-	{#each links as link (link.href)}
+{#snippet navigation(items: typeof links, itemClass: string)}
+	{#each items as link (link.href)}
 		<!-- eslint-disable svelte/no-navigation-without-resolve -- href sudah melalui resolve() -->
 		<a
 			href={link.href}
@@ -58,7 +60,7 @@
 			<span class="block text-sm font-normal text-muted-foreground">Marketing Workspace</span>
 		</p>
 		<nav aria-label="Menu utama" class="grid gap-1">
-			{@render navigation('gap-3 px-3 py-2 text-sm')}
+			{@render navigation(links, 'gap-3 px-3 py-2 text-sm')}
 		</nav>
 		<p class="mt-auto truncate border-t px-3 pt-4 text-sm">
 			{user.display_name}
@@ -72,6 +74,7 @@
 		aria-label="Menu utama seluler"
 		class="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col gap-1 border-t bg-background p-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] md:hidden"
 	>
-		{@render navigation('min-h-12 flex-col justify-center gap-0.5 text-xs')}
+		<!-- Pengguna dan Pengaturan dibuka dari Profil agar label tetap terbaca di layar kecil. -->
+		{@render navigation(links.slice(0, 4), 'min-h-12 flex-col justify-center gap-0.5 text-xs')}
 	</nav>
 </div>

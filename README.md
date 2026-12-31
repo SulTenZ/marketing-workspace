@@ -15,7 +15,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 | [SKILL.md](SKILL.md) | Panduan workflow berulang untuk proyek ini |
 | [WORKFLOW.md](WORKFLOW.md) | Otonomi, izin, verifikasi, dan serah terima |
 
-Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1 sampai M3; status handler ada di TODO.
+Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Sumber tanggal Hijriyah dicatat di [CALENDAR-DATA.md](CALENDAR-DATA.md). Dokumen deployment.md dan runbook.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1 sampai M4; status handler ada di TODO.
 
 Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
