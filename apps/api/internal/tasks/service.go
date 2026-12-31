@@ -297,20 +297,6 @@ func (s *Service) DeleteLink(ctx context.Context, cmd command.Command, id, linkI
 		})
 }
 
-// AddComment tidak memakai expected_version dan tidak menaikkan versi task (PRD 16.2).
-func (s *Service) AddComment(ctx context.Context, cmd command.Command, id, body string) (Comment, error) {
-	fields := map[string]string{}
-	checkText(fields, "body", body, 1, maxText)
-	if err := httpx.Invalid(fields); err != nil {
-		return Comment{}, err
-	}
-	return run(ctx, s, cmd, readNewComment, onTask(ctx, id, guard{action: CommentOn}, func(tx pgx.Tx, actor viewer, _ *Task) (entry, error) {
-		commentID := uuid.New().String()
-		_, err := tx.Exec(ctx, `INSERT INTO task_comments (id, task_id, author_id, body) VALUES ($1, $2, $3, $4)`, commentID, id, actor.id, body)
-		return entry{action: "comment.add", ref: commentID}, err
-	}))
-}
-
 // change memvalidasi field lalu menjalankan mutasi berversi yang mengembalikan task terkini.
 func (s *Service) change(ctx context.Context, cmd command.Command, id string, g guard, fields map[string]string, apply func(pgx.Tx, viewer, *Task) (entry, error)) (Task, error) {
 	if fields == nil {

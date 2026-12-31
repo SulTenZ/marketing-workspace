@@ -148,7 +148,7 @@
 			taskId={id}
 			allowed={task.allowed_actions.includes('comment')}
 			list={comments}
-			onadded={() => {
+			onchanged={() => {
 				void comments.refresh();
 				void history.refresh();
 			}}

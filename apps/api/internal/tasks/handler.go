@@ -32,6 +32,8 @@ func (s *Service) Mount(r chi.Router, base string) {
 	r.Get(task+"/activity", s.handleHistory)
 	r.Get(task+"/comments", s.handleComments)
 	r.Post(task+"/comments", s.handleAddComment)
+	r.Patch(task+"/comments/{comment_id}", s.handleUpdateComment)
+	r.Delete(task+"/comments/{comment_id}", s.handleDeleteComment)
 	r.Post(task+"/checklist", s.handleAddItem)
 	r.Put(task+"/checklist/order", s.handleReorder)
 	r.Patch(task+"/checklist/{item_id}", s.handleUpdateItem)
@@ -248,7 +250,7 @@ func (s *Service) handleComments(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	comments, err := s.comments(r.Context(), id, page)
+	comments, err := s.comments(r.Context(), reader(r), id, page)
 	if err != nil {
 		httpx.Fail(w, r, err)
 		return
@@ -266,6 +268,38 @@ func (s *Service) handleAddComment(w http.ResponseWriter, r *http.Request) {
 	}
 	comment, err := s.AddComment(r.Context(), cmd, id, input.Body)
 	command.Respond(w, r, http.StatusCreated, comment, err)
+}
+
+func (s *Service) handleUpdateComment(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		Body string `json:"body"`
+	}
+	id, cmd, ok := target(w, r, &input)
+	if !ok {
+		return
+	}
+	commentID, ok := command.PathID(w, r, "comment_id")
+	if !ok {
+		return
+	}
+	comment, err := s.UpdateComment(r.Context(), cmd, id, commentID, input.Body)
+	command.Respond(w, r, http.StatusOK, comment, err)
+}
+
+func (s *Service) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
+	id, cmd, ok := target(w, r, nil)
+	if !ok {
+		return
+	}
+	commentID, ok := command.PathID(w, r, "comment_id")
+	if !ok {
+		return
+	}
+	if err := s.DeleteComment(r.Context(), cmd, id, commentID); err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {

@@ -83,10 +83,13 @@ type Link struct {
 }
 
 type Comment struct {
-	ID        string    `json:"id"`
-	Author    Person    `json:"author"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
+	ID        string     `json:"id"`
+	Author    Person     `json:"author"`
+	Body      string     `json:"body"`
+	CreatedAt time.Time  `json:"created_at"`
+	EditedAt  *time.Time `json:"edited_at"`
+	CanEdit   bool       `json:"can_edit"`
+	CanDelete bool       `json:"can_delete"`
 }
 
 type CreateInput struct {

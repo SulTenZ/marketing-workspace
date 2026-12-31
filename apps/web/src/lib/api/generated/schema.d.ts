@@ -395,13 +395,34 @@ export interface paths {
         put?: never;
         /**
          * Tambah komentar (semua pengguna aktif)
-         * @description Append-only dan tidak menaikkan versi tugas.
+         * @description Tidak menaikkan versi tugas.
          */
         post: operations["addComment"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hapus komentar (penulis atau Supervisor)
+         * @description Isi komentar dihapus permanen; riwayat hanya mencatat pelaku dan waktu.
+         */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /** Ubah komentar sendiri */
+        patch: operations["updateComment"];
         trace?: never;
     };
     "/tasks/{id}/checklist": {
@@ -702,6 +723,12 @@ export interface components {
             body: string;
             /** Format: date-time */
             created_at: string;
+            /** Format: date-time */
+            edited_at: string | null;
+            /** @description Penulis komentar pada tugas yang tidak diarsipkan. */
+            can_edit: boolean;
+            /** @description Penulis atau Supervisor pada tugas yang tidak diarsipkan. */
+            can_delete: boolean;
         };
         Activity: {
             /** Format: uuid */
@@ -1053,6 +1080,7 @@ export interface components {
         UserId: string;
         TaskId: string;
         ItemId: string;
+        CommentId: string;
         LinkId: string;
         /** @description Versi tugas saat ini dalam tanda kutip. */
         IfMatch: string;
@@ -1870,6 +1898,66 @@ export interface operations {
             409: components["responses"]["Conflict"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Komentar dihapus */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    updateComment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CommentResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["ServerError"];
         };

@@ -97,27 +97,6 @@ func (s *Service) list(ctx context.Context, actor viewer, f filter, page httpx.P
 	return tasks, err
 }
 
-var commentColumns = `m.id::text, ` + person("u") + `, m.body, m.created_at
-	FROM task_comments m JOIN users u ON u.id = m.author_id `
-
-func scanComment(row pgx.CollectableRow) (Comment, error) {
-	comment, err := pgx.RowToStructByPos[Comment](row)
-	comment.CreatedAt = comment.CreatedAt.UTC()
-	return comment, err
-}
-
-func readNewComment(ctx context.Context, tx pgx.Tx, _ viewer, change entry) (Comment, error) {
-	rows, _ := tx.Query(ctx, `SELECT `+commentColumns+`WHERE m.id = $1`, change.ref)
-	return pgx.CollectExactlyOneRow(rows, scanComment)
-}
-
-func (s *Service) comments(ctx context.Context, taskID string, page httpx.Page) ([]Comment, error) {
-	rows, _ := s.pool.Query(ctx, `SELECT `+commentColumns+`
-		WHERE m.task_id = $1 AND ($2::timestamptz IS NULL OR (m.created_at, m.id) < ($2, $3::uuid))
-		ORDER BY m.created_at DESC, m.id DESC LIMIT $4`, taskID, page.At, page.ID, page.Limit+1)
-	return pgx.CollectRows(rows, scanComment)
-}
-
 type TaskRef struct {
 	ID     string `json:"id"`
 	Number int64  `json:"number"`

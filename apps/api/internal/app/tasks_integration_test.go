@@ -416,3 +416,70 @@ func TestListFiltersOverdueAndDashboard(t *testing.T) {
 		anonymous.do("GET", path, "").want(t, 401, "SESSION_INVALID")
 	}
 }
+
+func TestCommentEditAndDelete(t *testing.T) {
+	h := newHarness(t)
+	alvin, alvinID := signedIn(h, "alvin", "staff")
+	sultan, _ := signedIn(h, "sultan", "supervisor")
+	task := alvin.newTask(alvinID, "")
+	path := "/tasks/" + task.ID
+	type comment struct {
+		ID, Body  string
+		EditedAt  *string `json:"edited_at"`
+		CanEdit   bool    `json:"can_edit"`
+		CanDelete bool    `json:"can_delete"`
+	}
+	parse := func(r reply) (out comment) {
+		_ = json.Unmarshal(r.Data, &out)
+		return out
+	}
+	list := func(c *client) (out []comment) {
+		_ = json.Unmarshal(c.do("GET", path+"/comments", "").want(t, 200, "").Data, &out)
+		return out
+	}
+	mine := parse(alvin.mutate("POST", path+"/comments", `{"body":"Punya Alvin"}`).want(t, 201, ""))
+	theirs := parse(sultan.mutate("POST", path+"/comments", `{"body":"Punya Sultan"}`).want(t, 201, ""))
+	if mine.EditedAt != nil || !mine.CanEdit || !mine.CanDelete {
+		t.Fatalf("%+v", mine)
+	}
+	if seen := list(sultan); len(seen) != 2 || seen[1].CanEdit || !seen[1].CanDelete {
+		t.Fatalf("Supervisor: %+v", seen)
+	}
+	if seen := list(alvin); seen[0].CanEdit || seen[0].CanDelete {
+		t.Fatalf("Staff: %+v", seen)
+	}
+	url := path + "/comments/" + mine.ID
+	alvin.mutate("PATCH", url, `{"body":" "}`).want(t, 422, "VALIDATION_FAILED")
+	if got := parse(alvin.mutate("PATCH", url, `{"body":"Diperbaiki"}`).want(t, 200, "")); got.Body != "Diperbaiki" || got.EditedAt == nil {
+		t.Fatalf("%+v", got)
+	}
+	sultan.mutate("PATCH", url, `{"body":"Palsu"}`).want(t, 403, "FORBIDDEN")
+	alvin.mutate("DELETE", path+"/comments/"+theirs.ID, "").want(t, 403, "FORBIDDEN")
+	// Komentar tugas lain tidak dapat disentuh lewat tugas ini.
+	other := alvin.newTask(alvinID, "")
+	alvin.mutate("DELETE", "/tasks/"+other.ID+"/comments/"+mine.ID, "").want(t, 404, "NOT_FOUND")
+	key := uuid.New().String()
+	for range 2 {
+		sultan.do("DELETE", url, "", "Idempotency-Key", key).want(t, 204, "")
+	}
+	alvin.mutate("PATCH", url, `{"body":"x"}`).want(t, 404, "NOT_FOUND")
+	if seen := list(alvin); len(seen) != 1 || seen[0].ID != theirs.ID {
+		t.Fatalf("%+v", seen)
+	}
+	if n := count(t, h, "task_comments WHERE body = '' AND deleted_by IS NOT NULL"); n != "1" {
+		t.Fatal("isi komentar terhapus masih tersimpan")
+	}
+	if n := count(t, h, "task_activity_logs WHERE action IN ('comment.update', 'comment.delete') AND before_data IS NULL AND after_data IS NULL"); n != "2" {
+		t.Fatal(n)
+	}
+	now := alvin.do("GET", path, "").want(t, 200, "").task(t)
+	if now.Version != 1 || now.Revision != 1 {
+		t.Fatalf("%+v", now)
+	}
+	alvin.act(now, "archive", because).want(t, 200, "")
+	sultan.mutate("PATCH", path+"/comments/"+theirs.ID, `{"body":"x"}`).want(t, 409, "TASK_ARCHIVED")
+	sultan.mutate("DELETE", path+"/comments/"+theirs.ID, "").want(t, 409, "TASK_ARCHIVED")
+	if seen := list(sultan); seen[0].CanEdit || seen[0].CanDelete {
+		t.Fatalf("arsip: %+v", seen)
+	}
+}

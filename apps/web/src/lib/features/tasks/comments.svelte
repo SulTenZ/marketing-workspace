@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toast } from 'svelte-sonner';
 	import type { components } from '#lib/api/generated/schema.js';
 	import FormError from '#lib/components/feedback/form-error.svelte';
 	import LoadError from '#lib/components/feedback/load-error.svelte';
@@ -14,13 +15,14 @@
 		taskId,
 		allowed,
 		list,
-		onadded
+		onchanged
 	}: {
 		taskId: string;
 		allowed: boolean;
 		list: PagedList<components['schemas']['Comment']>;
-		onadded: () => void;
+		onchanged: () => void;
 	} = $props();
+	type Comment = components['schemas']['Comment'];
 	const session = getSession();
 	const form = new FormState();
 	let body = $state('');
@@ -36,7 +38,38 @@
 		);
 		if (!added) return;
 		body = '';
-		onadded();
+		onchanged();
+	}
+
+	let editing = $state.raw<Comment | null>(null);
+	let draft = $state('');
+	let editForm = $state.raw(new FormState());
+
+	async function save(event: SubmitEvent) {
+		event.preventDefault();
+		const { id } = editing!;
+		const text = draft.trim();
+		const saved = await editForm.submit([id, text], (key) =>
+			session.api.PATCH('/tasks/{id}/comments/{comment_id}', {
+				params: { path: { id: taskId, comment_id: id }, header: { 'Idempotency-Key': key } },
+				body: { body: text }
+			})
+		);
+		if (!saved) return;
+		editing = null;
+		onchanged();
+	}
+
+	const removal = new FormState();
+	async function remove(comment: Comment) {
+		if (!confirm('Hapus komentar ini? Isinya tidak dapat dikembalikan.')) return;
+		const removed = await removal.submit(comment.id, (key) =>
+			session.api.DELETE('/tasks/{id}/comments/{comment_id}', {
+				params: { path: { id: taskId, comment_id: comment.id }, header: { 'Idempotency-Key': key } }
+			})
+		);
+		if (removal.error) toast.error(removal.error.message);
+		if (removed || removal.error?.status === 404) onchanged();
 	}
 </script>
 
@@ -47,7 +80,6 @@
 			<FormError message={form.message} />
 			<TextAreaField
 				label="Tulis komentar"
-				hint="Komentar tidak dapat diubah atau dihapus."
 				maxlength={5000}
 				rows={3}
 				bind:value={body}
@@ -70,9 +102,56 @@
 				<li class="rounded-lg border p-3">
 					<p class="text-sm">
 						<span class="font-medium">{comment.author.display_name}</span>
-						<span class="text-muted-foreground">· {formatInstant(comment.created_at)}</span>
+						<span class="text-muted-foreground"
+							>· {formatInstant(comment.created_at)}{comment.edited_at
+								? ` · diedit ${formatInstant(comment.edited_at)}`
+								: ''}</span
+						>
 					</p>
-					<p class="mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{comment.body}</p>
+					{#if editing?.id === comment.id}
+						<form class="mt-2 grid gap-3" onsubmit={save} novalidate>
+							<FormError message={editForm.message} />
+							<TextAreaField
+								label="Ubah komentar"
+								maxlength={5000}
+								rows={3}
+								bind:value={draft}
+								error={editForm.error?.fields.body}
+							/>
+							<div class="flex gap-2">
+								<Button type="submit" size="sm" disabled={!draft.trim() || editForm.pending}
+									>Simpan komentar</Button
+								>
+								<Button size="sm" variant="outline" onclick={() => (editing = null)}>Batal</Button>
+							</div>
+						</form>
+					{:else}
+						<p class="mt-1 text-sm wrap-anywhere whitespace-pre-wrap">{comment.body}</p>
+						{#if comment.can_edit || comment.can_delete}
+							<div class="mt-1 -ml-2 flex">
+								{#if comment.can_edit}
+									<Button
+										size="sm"
+										variant="ghost"
+										aria-label="Ubah komentar {comment.author.display_name}"
+										onclick={() => {
+											editing = comment;
+											draft = comment.body;
+											editForm = new FormState();
+										}}>Ubah</Button
+									>
+								{/if}
+								{#if comment.can_delete}
+									<Button
+										size="sm"
+										variant="ghost"
+										aria-label="Hapus komentar {comment.author.display_name}"
+										onclick={() => remove(comment)}>Hapus</Button
+									>
+								{/if}
+							</div>
+						{/if}
+					{/if}
 				</li>
 			{/each}
 		</ul>

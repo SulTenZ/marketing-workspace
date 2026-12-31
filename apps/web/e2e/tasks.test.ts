@@ -58,6 +58,14 @@ for (const username of ['supervisor', 'staff']) {
 		await page.getByLabel('Tulis komentar').fill('Sudah tayang');
 		await page.getByRole('button', { name: 'Kirim komentar' }).click();
 		await expect(page.getByRole('listitem').filter({ hasText: 'Sudah tayang' })).toBeVisible();
+		await page.getByRole('button', { name: /^Ubah komentar/ }).click();
+		await page.getByLabel('Ubah komentar', { exact: true }).fill('Tayang jam 9');
+		await page.getByRole('button', { name: 'Simpan komentar' }).click();
+		const edited = page.getByRole('listitem').filter({ hasText: 'Tayang jam 9' });
+		await expect(edited).toContainText('diedit');
+		page.once('dialog', (dialog) => dialog.accept());
+		await edited.getByRole('button', { name: /^Hapus komentar/ }).click();
+		await expect(edited).toHaveCount(0);
 	});
 }
 

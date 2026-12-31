@@ -12,7 +12,9 @@ export const activityLabel: Record<string, string> = {
 	'checklist.reorder': 'mengurutkan checklist',
 	'link.add': 'menambah link',
 	'link.delete': 'menghapus link',
-	'comment.add': 'berkomentar'
+	'comment.add': 'berkomentar',
+	'comment.update': 'mengubah komentar',
+	'comment.delete': 'menghapus komentar'
 };
 
 const fieldLabel: Record<string, string> = {

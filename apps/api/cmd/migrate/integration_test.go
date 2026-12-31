@@ -96,7 +96,7 @@ func TestLockBlocksConcurrentRunners(t *testing.T) {
 		if got.err != nil {
 			t.Fatal(got.err)
 		}
-		if strings.Contains(got.out, "Selesai: 2 migration") {
+		if strings.Contains(got.out, "OK 00001") {
 			applied++
 		}
 	}
@@ -269,7 +269,7 @@ func TestRuntimeRoleThroughPool(t *testing.T) {
 		`CREATE TABLE liar (id int)`, `DROP TABLE audit_logs`, `SELECT * FROM goose_db_version`,
 		`ALTER TABLE audit_logs DISABLE TRIGGER ALL`, `DELETE FROM tasks`,
 		`UPDATE task_activity_logs SET action = 'palsu'`, `DELETE FROM task_activity_logs`,
-		`UPDATE task_comments SET body = 'palsu'`, `DELETE FROM task_comments`,
+		`UPDATE task_comments SET author_id = author_id`, `DELETE FROM task_comments`,
 	} {
 		if _, err := pool.Exec(t.Context(), denied); sqlState(err) != "42501" {
 			t.Errorf("%s: got %v, want 42501", denied, err)

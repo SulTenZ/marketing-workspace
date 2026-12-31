@@ -711,7 +711,7 @@ paths:
       operationId: addComment
       summary: Tambah komentar (semua pengguna aktif)
       description: |
-        Append-only dan tidak menaikkan versi tugas.
+        Tidak menaikkan versi tugas.
       security:
         - SessionCookie: []
           CsrfHeader: []
@@ -732,6 +732,53 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/comments/{comment_id}:
+    patch:
+      tags: [tasks]
+      operationId: updateComment
+      summary: Ubah komentar sendiri
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/CommentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentCreate' }
+      responses:
+        '200': { $ref: '#/components/responses/CommentResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+    delete:
+      tags: [tasks]
+      operationId: deleteComment
+      summary: Hapus komentar (penulis atau Supervisor)
+      description: Isi komentar dihapus permanen; riwayat hanya mencatat pelaku dan waktu.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/CommentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204': { description: Komentar dihapus }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
         default: { $ref: '#/components/responses/ServerError' }
   /tasks/{id}/checklist:
@@ -955,6 +1002,11 @@ components:
     ItemId:
       in: path
       name: item_id
+      required: true
+      schema: { type: string, format: uuid }
+    CommentId:
+      in: path
+      name: comment_id
       required: true
       schema: { type: string, format: uuid }
     LinkId:
@@ -1227,11 +1279,17 @@ components:
         - author
         - body
         - created_at
+        - edited_at
+        - can_edit
+        - can_delete
       properties:
         id: { type: string, format: uuid }
         author: { $ref: '#/components/schemas/UserSummary' }
         body: { type: string }
         created_at: { type: string, format: date-time }
+        edited_at: { type: string, format: date-time, nullable: true }
+        can_edit: { type: boolean, description: Penulis komentar pada tugas yang tidak diarsipkan. }
+        can_delete: { type: boolean, description: Penulis atau Supervisor pada tugas yang tidak diarsipkan. }
     Activity:
       type: object
       required:
