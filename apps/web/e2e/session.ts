@@ -32,6 +32,14 @@ export async function create(
 
 export const video = fileURLToPath(new URL('fixtures/video.mp4', import.meta.url));
 
+/** Satu-satunya Supervisor terpilih otomatis; lingkungan dengan beberapa Supervisor menyebut namanya. */
+export async function chooseReviewer(page: Page) {
+	const reviewer = page.getByRole('dialog').getByLabel('Reviewer');
+	const name = process.env.E2E_REVIEWER;
+	if (name) await reviewer.selectOption({ label: name });
+	await expect(reviewer).not.toHaveValue('');
+}
+
 /** Mengunggah video kecil pada halaman detail tugas Konten. */
 export async function attachVideo(page: Page) {
 	const files = page.getByRole('region', { name: 'File hasil kerja' });

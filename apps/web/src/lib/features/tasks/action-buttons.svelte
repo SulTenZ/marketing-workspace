@@ -10,8 +10,15 @@
 	let {
 		task,
 		runner,
-		compact = false
-	}: { task: TaskSummary; runner: TaskRunner; compact?: boolean } = $props();
+		compact = false,
+		busy = false
+	}: {
+		task: TaskSummary;
+		runner: TaskRunner;
+		compact?: boolean;
+		/** Perubahan lain pada tugas ini masih dikirim; versinya akan berganti. */
+		busy?: boolean;
+	} = $props();
 
 	const order: Transition[] = [
 		'complete',
@@ -38,7 +45,7 @@
 	<Button
 		size={compact ? 'sm' : 'default'}
 		variant={action === actions[0] && order.indexOf(action) < 4 ? 'default' : 'outline'}
-		disabled={runner.form.pending}
+		disabled={runner.form.pending || busy}
 		aria-label={compact ? `${transitionLabel[action]}: ${task.title}` : undefined}
 		onclick={() => runner.begin(task, action)}
 	>

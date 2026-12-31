@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attachVideo, create, open } from './session';
+import { attachVideo, chooseReviewer, create, open } from './session';
 
 const run = `r${Date.now().toString(36)}`;
 const content = (dialog: ReturnType<Page['getByRole']>) =>
@@ -20,8 +20,7 @@ test('konten Staff melewati revisi lalu disetujui Supervisor', async ({ browser 
 	const send = async () => {
 		await button(staff, 'Minta Review').click();
 		const dialog = staff.getByRole('dialog');
-		// Satu-satunya Supervisor terpilih otomatis.
-		await expect(dialog.getByLabel('Reviewer')).not.toHaveValue('');
+		await chooseReviewer(staff);
 		await dialog.getByRole('button', { name: 'Minta Review' }).click();
 		await expect(dialog).toHaveCount(0);
 		await expect(staff.getByText('Menunggu Review').first()).toBeVisible();
@@ -91,6 +90,7 @@ test('papan memindahkan tugas lewat review', async ({ browser }) => {
 	await staff.reload();
 	const send = async () => {
 		await card(staff).dragTo(column(staff, 'Menunggu Review'));
+		await chooseReviewer(staff);
 		await staff.getByRole('dialog').getByRole('button', { name: 'Minta Review' }).click();
 		await expect(column(staff, 'Menunggu Review').getByText(title)).toBeVisible();
 	};

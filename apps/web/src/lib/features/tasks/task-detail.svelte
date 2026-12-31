@@ -98,7 +98,7 @@
 			<h1 class="text-2xl font-semibold tracking-tight wrap-anywhere">{task.title}</h1>
 			<p class="flex flex-wrap gap-2"><TaskBadges {task} /></p>
 			<div class="flex flex-wrap gap-2">
-				<ActionButtons {task} {runner} />
+				<ActionButtons {task} {runner} busy={editor.form.pending} />
 				{#if task.allowed_actions.includes('edit')}
 					<Button variant="outline" onclick={() => (editing = task)}>Ubah</Button>
 				{/if}
@@ -155,7 +155,8 @@
 				error={editor.form.error?.fields.admin_override_reason}
 			/>
 		{/if}
-		<Checklist {editor} />
+		<!-- Aksi status mengganti versi; checklist menunggu agar tidak bentrok sendiri. -->
+		<fieldset class="contents" disabled={runner.form.pending}><Checklist {editor} /></fieldset>
 		<Comments
 			taskId={id}
 			allowed={task.allowed_actions.includes('comment')}

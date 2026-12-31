@@ -25,8 +25,12 @@ for (const username of ['supervisor', 'staff']) {
 		await expect(page.getByText('<b>bukan HTML</b>')).toBeVisible();
 
 		await page.getByLabel('Item baru').fill('Tulis caption');
+		// Server lambat: aksi berikutnya menunggu, bukan bentrok dengan perubahan sendiri.
+		await page.route(/\/checklist$/, async (route) => {
+			await new Promise((resolve) => setTimeout(resolve, 700));
+			await route.continue();
+		});
 		await page.getByRole('button', { name: 'Tambah item' }).click();
-
 		await page.getByRole('button', { name: 'Mulai' }).click();
 		await page.getByRole('button', { name: 'Tandai Selesai' }).click();
 		await expect(page.locator('[data-sonner-toast]', { hasText: 'Tulis caption' })).toBeVisible();
