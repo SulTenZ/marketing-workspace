@@ -18,6 +18,7 @@ type file struct {
 	data   []byte
 	size   int64
 	ready  bool
+	shared bool
 	origin string
 }
 
@@ -46,6 +47,7 @@ func New() *Server {
 	s.mux.HandleFunc("GET /drive/v3/about", s.private(s.about))
 	s.mux.HandleFunc("GET /drive/v3/files/{id}", s.private(s.get))
 	s.mux.HandleFunc("DELETE /drive/v3/files/{id}", s.private(s.remove))
+	s.mux.HandleFunc("POST /drive/v3/files/{id}/permissions", s.private(s.share))
 	s.mux.HandleFunc("POST /upload/drive/v3/files", s.private(s.start))
 	s.mux.HandleFunc("/session/{id}", s.upload)
 	return s
@@ -64,6 +66,12 @@ func (s *Server) RejectRefresh(reject bool)  { s.set(func() { s.rejectRefresh = 
 func (s *Server) Quota(limit, usage string)  { s.set(func() { s.limit, s.usage = limit, usage }) }
 func (s *Server) Tokens() (count int)        { s.set(func() { count = s.tokens }); return }
 func (s *Server) Has(id string) (found bool) { s.set(func() { found = s.files[id] != nil }); return }
+
+// Shared menyatakan file dapat dilihat siapa pun yang memegang tautannya.
+func (s *Server) Shared(id string) (shared bool) {
+	s.set(func() { shared = s.files[id] != nil && s.files[id].shared })
+	return
+}
 
 // Put menyimpan file jadi dan mengembalikan ID-nya.
 func (s *Server) Put(data []byte) (id string) {
@@ -148,6 +156,25 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	delete(s.files, r.PathValue("id"))
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) share(w http.ResponseWriter, r *http.Request) {
+	f := s.files[r.PathValue("id")]
+	if f == nil || !f.ready {
+		http.Error(w, "tidak ada", http.StatusNotFound)
+		return
+	}
+	var access struct {
+		Type string `json:"type"`
+		Role string `json:"role"`
+		Find *bool  `json:"allowFileDiscovery"`
+	}
+	if json.NewDecoder(r.Body).Decode(&access) != nil || access.Type != "anyone" || access.Role != "reader" || access.Find == nil || *access.Find {
+		http.Error(w, "izin terlalu luas", http.StatusBadRequest)
+		return
+	}
+	f.shared = true
+	reply(w, map[string]string{"id": "anyoneWithLink"})
 }
 
 func (s *Server) start(w http.ResponseWriter, r *http.Request) {

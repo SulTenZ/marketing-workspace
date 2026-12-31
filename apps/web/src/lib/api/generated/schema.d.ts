@@ -646,6 +646,7 @@ export interface paths {
          * Satu potongan isi file, maksimal 4 MiB
          * @description Selalu 206. Tanpa Range, potongan dimulai dari byte 0. Dokumen selalu dikirim
          *     sebagai unduhan. Server web menyambung potongan untuk browser pada `/files/...`.
+         *     Video selalu 404: browser membukanya langsung dari Google lewat `drive_id`.
          */
         get: operations["readFile"];
         put?: never;
@@ -890,6 +891,8 @@ export interface components {
              * @description Video sudah dihapus otomatis; isinya tidak dapat dibuka lagi.
              */
             removed_at: string | null;
+            /** @description ID Google Drive, hanya untuk video yang masih ada. Siapa pun yang memegang ID ini dapat menonton videonya. */
+            drive_id: string | null;
         };
         FileUpload: {
             /** Format: uuid */

@@ -113,6 +113,16 @@ func (c *Client) Read(ctx context.Context, fileID string, from, to int64) ([]byt
 	return data, nil
 }
 
+// Share membuat file dapat dilihat siapa pun yang memegang tautannya, tanpa dapat dicari.
+func (c *Client) Share(ctx context.Context, fileID string) error {
+	response, err := c.do(ctx, http.MethodPost, filePath(fileID)+"/permissions", http.Header{"Content-Type": {"application/json"}},
+		[]byte(`{"type":"anyone","role":"reader","allowFileDiscovery":false}`))
+	if err != nil {
+		return err
+	}
+	return response.Body.Close()
+}
+
 // Delete menghapus permanen; file yang sudah tidak ada dianggap berhasil.
 func (c *Client) Delete(ctx context.Context, fileID string) error {
 	response, err := c.do(ctx, http.MethodDelete, filePath(fileID), nil, nil)

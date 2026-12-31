@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
 	import { beforeNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
@@ -43,7 +42,6 @@
 	let problems = $state<string[]>([]);
 	/** Unggahan yang terhenti karena jaringan atau server; files[0] memakai sesi lama bila ada. */
 	let stalled = $state.raw<{ files: File[]; session?: Upload; message: string } | null>(null);
-	const unplayable = new SvelteSet<string>();
 
 	async function choose(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
@@ -158,23 +156,18 @@
 				{#each task.files as file (file.id)}
 					{@const address = resolve('/files/[task]/[file]', { task: task.id, file: file.id })}
 					<li class="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-lg border p-3">
-						{#if !file.removed_at && file.media_type.startsWith('video/')}
-							{#if unplayable.has(file.id)}
-								<p class="text-sm">
-									Video tidak dapat diputar di browser ini. Unduh untuk menontonnya.
-								</p>
-							{:else}
-								<!-- svelte-ignore a11y_media_has_caption -->
-								<video
-									class="max-h-[70vh] w-full rounded-md bg-black"
-									controls
-									playsinline
-									preload="metadata"
-									aria-label={file.name}
-									src={address}
-									onerror={() => unplayable.add(file.id)}
-								></video>
-							{/if}
+						{#if file.drive_id}
+							<iframe
+								class="aspect-video max-h-[70vh] w-full rounded-md bg-black"
+								title="Pemutar {file.name}"
+								src="https://drive.google.com/file/d/{file.drive_id}/preview"
+								allow="fullscreen"
+								loading="lazy"
+							></iframe>
+							<p class="text-sm text-muted-foreground">
+								Video baru diproses Google beberapa menit sebelum dapat diputar. Muat ulang halaman
+								nanti, atau unduh sekarang.
+							</p>
 						{:else if !file.removed_at && file.media_type.startsWith('image/')}
 							<img
 								class="max-h-[70vh] max-w-full rounded-md"
@@ -193,15 +186,30 @@
 							{#if file.removed_at}
 								<p class="text-muted-foreground">Video dihapus otomatis 7 hari setelah selesai.</p>
 							{:else}
-								<div class="flex gap-2">
-									<a
-										class={buttonVariants({ variant: 'outline', size: 'sm' })}
-										href="{resolve('/files/[task]/[file]', {
-											task: task.id,
-											file: file.id
-										})}?download=1"
-										download={file.name}>Unduh<span class="sr-only"> {file.name}</span></a
-									>
+								<div class="flex flex-wrap gap-2">
+									{#if file.drive_id}
+										<a
+											class={buttonVariants({ variant: 'outline', size: 'sm' })}
+											href="https://drive.google.com/file/d/{file.drive_id}/view"
+											target="_blank"
+											rel="noopener noreferrer">Buka di Google Drive</a
+										>
+										<a
+											class={buttonVariants({ variant: 'outline', size: 'sm' })}
+											href="https://drive.google.com/uc?export=download&id={file.drive_id}"
+											target="_blank"
+											rel="noopener noreferrer">Unduh<span class="sr-only"> {file.name}</span></a
+										>
+									{:else}
+										<a
+											class={buttonVariants({ variant: 'outline', size: 'sm' })}
+											href="{resolve('/files/[task]/[file]', {
+												task: task.id,
+												file: file.id
+											})}?download=1"
+											download={file.name}>Unduh<span class="sr-only"> {file.name}</span></a
+										>
+									{/if}
 									{#if editable}
 										<Button
 											variant="ghost"

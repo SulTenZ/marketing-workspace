@@ -3,7 +3,7 @@ import { proxy } from '#lib/server/proxy.js';
 import { stitch } from '#lib/server/ranges.js';
 import type { RequestHandler } from './$types';
 
-/** Isi file untuk <video>, <img>, dan unduhan. API memeriksa sesi pada setiap potongan. */
+/** Isi file untuk <img> dan unduhan. Video dibuka langsung dari Google. API memeriksa sesi pada setiap potongan. */
 export const GET: RequestHandler = ({ request, params, url, getClientAddress }) => {
 	const path = `/api/v1/tasks/${encodeURIComponent(params.task)}/files/${encodeURIComponent(params.file)}/content`;
 	const target = new URL(path, url);

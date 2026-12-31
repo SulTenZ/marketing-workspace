@@ -261,8 +261,9 @@ Authorization operasional menggunakan fungsi policy domain yang sama untuk allow
 
 Byte file tidak pernah tersimpan di PostgreSQL maupun Vercel. `internal/drive` adalah satu-satunya kode yang berbicara dengan Google Drive; `internal/tasks/files.go` memiliki izin, batas, dan masa simpannya.
 
-- **Kirim.** API memeriksa hak, tipe, ukuran, dan sisa ruang, lalu membuat sesi unggah Drive. Browser mengirim potongan 8 MiB langsung ke Google. Saat finish, API memeriksa ukuran dan isi awal file sebelum statusnya `ready`.
-- **Lihat.** Route web `/files/<task>/<file>` meminta potongan maksimal 4 MiB dari API dan menyambungnya menjadi satu respons. Sesi diperiksa pada setiap potongan. CSP `connect-src` hanya mengizinkan origin sendiri dan origin unggah.
+- **Kirim.** API memeriksa hak, tipe, ukuran, dan sisa ruang, lalu membuat sesi unggah Drive. Browser mengirim potongan 8 MiB langsung ke Google. Saat finish, API memeriksa ukuran dan isi awal file sebelum statusnya `ready`. Khusus video, API lalu memberi izin lihat kepada pemegang tautan.
+- **Lihat video.** Browser memutar dan mengunduh langsung dari `drive.google.com` memakai `drive_id`; endpoint content menolak video, sehingga transfer Vercel tidak terpakai. CSP `frame-src` hanya mengizinkan origin itu.
+- **Lihat gambar dan dokumen.** Route web `/files/<task>/<file>` meminta potongan maksimal 4 MiB dari API dan menyambungnya menjadi satu respons. Sesi diperiksa pada setiap potongan. CSP `connect-src` hanya mengizinkan origin sendiri dan origin unggah.
 - **Hapus.** Mutasi hanya menandai `removed_at` atau `expired_at`. Cron harian GET `/api/v1/internal/cron/files` menghapus dari Drive di luar transaksi lalu mengisi `purged_at`, sehingga kegagalan atau panggilan ganda aman diulang.
 
 ## Data dan migration boundary

@@ -63,25 +63,32 @@ test('Staff mengirim video dan Supervisor menontonnya', async ({ browser }) => {
 	await expect(files(staff).getByRole('button', { name: /^Hapus/ })).toHaveCount(0);
 
 	const supervisor = await open(browser, 'supervisor');
+	// Google tidak dihubungi saat test; server sendiri tidak boleh mengirim video.
+	await supervisor.route('https://drive.google.com/**', (route) =>
+		route.fulfill({ contentType: 'text/html', body: '<p>Pemutar tiruan</p>' })
+	);
+	const served: string[] = [];
+	supervisor.on('request', (request) => {
+		const { pathname } = new URL(request.url());
+		if (pathname.startsWith('/files/')) served.push(pathname);
+	});
 	await supervisor
 		.getByRole('region', { name: 'Perlu dicek' })
 		.getByRole('link', { name: new RegExp(title) })
 		.click();
-	const player = files(supervisor).locator('video');
-	await expect
-		.poll(() => player.evaluate((v: HTMLVideoElement) => v.readyState))
-		.toBeGreaterThanOrEqual(2);
-	await player.evaluate((v: HTMLVideoElement) => {
-		v.muted = true;
-		return v.play();
-	});
-	await expect
-		.poll(() => player.evaluate((v: HTMLVideoElement) => v.currentTime))
-		.toBeGreaterThan(0);
-
-	const address = await player.getAttribute('src');
-	const stranger = await (await browser.newContext()).newPage();
-	expect((await stranger.request.get(address!)).status()).toBe(401);
+	const player = files(supervisor).getByTitle('Pemutar video.mp4');
+	await expect(player.contentFrame().getByText('Pemutar tiruan')).toBeVisible();
+	const address = /^https:\/\/drive\.google\.com\/file\/d\/([\w-]+)\/preview$/;
+	await expect(player).toHaveAttribute('src', address);
+	const id = (await player.getAttribute('src'))!.match(address)![1];
+	await expect(
+		files(supervisor).getByRole('link', { name: 'Buka di Google Drive' })
+	).toHaveAttribute('href', `https://drive.google.com/file/d/${id}/view`);
+	await expect(files(supervisor).getByRole('link', { name: 'Unduh video.mp4' })).toHaveAttribute(
+		'href',
+		`https://drive.google.com/uc?export=download&id=${id}`
+	);
+	expect(served).toEqual([]);
 });
 
 test('flyer tampil sebagai gambar, dapat dihapus, dan jenis salah ditolak', async ({ browser }) => {
@@ -112,6 +119,9 @@ test('flyer tampil sebagai gambar, dapat dihapus, dan jenis salah ditolak', asyn
 				.evaluate((i: HTMLImageElement) => i.naturalWidth)
 		)
 		.toBe(1);
+	const address = await files(page).getByRole('img', { name: 'flyer 1.png' }).getAttribute('src');
+	const stranger = await (await browser.newContext()).newPage();
+	expect((await stranger.request.get(address!)).status()).toBe(401);
 	page.once('dialog', (dialog) => dialog.accept());
 	await files(page).getByRole('button', { name: 'Hapus flyer 1.png' }).click();
 	await expect(files(page).getByRole('img')).toHaveCount(1);

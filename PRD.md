@@ -117,7 +117,7 @@ Penulis dapat mengubah dan menghapus komentarnya sendiri; Supervisor dapat mengh
 | FR-TASK-01 | CRUD task melalui create/read/update/archive | PIC wajib; tipe Konten, Flyer, Dokumen, atau Lainnya |
 | FR-TASK-02 | List/Kanban, pencarian, filter, checklist, komentar, file | Data kedua view berasal dari sumber sama |
 | FR-TASK-03 | Direct completion | Hanya In Progress dan tidak wajib review; dicatat `direct` |
-| FR-FILE-01 | File hasil kerja: unggah, lihat, unduh, hapus | Tipe dan ukuran sesuai §6.3; tersimpan privat; video dihapus otomatis |
+| FR-FILE-01 | File hasil kerja: unggah, lihat, unduh, hapus | Tipe dan ukuran sesuai §6.3; gambar dan dokumen privat; video dapat dilihat lewat tautan dan dihapus otomatis |
 | FR-REVIEW-01 | Review dua arah, wajib atau sukarela | Approve/Request Changes oleh reviewer aktif yang sah |
 | FR-REVIEW-02 | Cancel, revisi, resubmit, reopen, pergantian reviewer | Tidak ada approval terhadap hasil kerja yang sudah berubah |
 | FR-CAL-01 | Kalender bulanan/mingguan | Event dan deadline task tanpa duplikasi record |
@@ -157,7 +157,7 @@ Event: judul, deskripsi opsional, kategori, skala, waktu/tanggal, PIC wajib satu
 | Dokumen | XLSX, DOCX, PDF, PNG, JPG, WebP | 10 file, masing-masing 25 MB |
 | Lainnya | Tidak ada | — |
 
-File disimpan privat di Google Drive milik pemilik produk. Video adalah bahan preview, bukan arsip: dihapus 7 hari setelah task Selesai atau diarsipkan, kecuali task dibuka kembali sebelumnya. Video lama dihapus setelah penggantinya berhasil diunggah. Gambar dan dokumen disimpan sampai dihapus. Nama file, riwayat, dan keputusan tetap ada. Jika penyimpanan terganggu, hanya bagian file yang tidak tersedia.
+File disimpan di Google Drive milik pemilik produk. Gambar dan dokumen privat. Video diputar langsung dari Google, sehingga siapa pun yang memegang tautannya dapat menonton sampai video dihapus (keputusan pemilik produk 31 Desember 2026). Video adalah bahan preview, bukan arsip: dihapus 7 hari setelah task Selesai atau diarsipkan, kecuali task dibuka kembali sebelumnya. Video lama dihapus setelah penggantinya berhasil diunggah. Gambar dan dokumen disimpan sampai dihapus. Nama file, riwayat, dan keputusan tetap ada. Jika penyimpanan terganggu, hanya bagian file yang tidak tersedia.
 
 ## 7. User Stories & Acceptance Criteria
 
@@ -754,7 +754,7 @@ Percayai forwarded headers hanya dari proxy/provider yang terkonfigurasi. API de
 - Runtime DB role least privilege untuk tabel aplikasi; role migrasi terpisah untuk DDL. TLS database wajib; tidak hardcode DSN.
 - Environment secrets berbeda untuk dev/preview/prod, tidak memakai prefix public untuk secret, tidak dikirim ke frontend bundle. Scan repository untuk secret pada CI.
 - Log terstruktur berisi request_id, actor_id bila perlu, action, status, latency, dan error code. Jangan log body pekerjaan atau kredensial secara default. Audit adalah catatan bisnis; operational log bukan penggantinya.
-- File hanya diterima sesuai tipe tugas; ukuran dan isi awalnya diperiksa server sebelum dianggap sah. File privat, sesi diperiksa pada setiap pembacaan, dan selain gambar/video selalu dikirim sebagai unduhan. Tidak ada fetch preview link atau eksekusi isi file.
+- File hanya diterima sesuai tipe tugas; ukuran dan isi awalnya diperiksa server sebelum dianggap sah. Gambar dan dokumen privat: sesi diperiksa pada setiap pembacaan, dan selain gambar selalu dikirim sebagai unduhan. Video yang lolos pemeriksaan dibuka sebatas lihat bagi pemegang tautan; tautannya hanya diberikan kepada pengguna yang login. Tidak ada fetch preview link atau eksekusi isi file.
 
 ### 20.4 Backup, restore, dan observability
 

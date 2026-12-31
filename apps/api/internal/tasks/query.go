@@ -47,7 +47,8 @@ func readTask(ctx context.Context, q querier, actor viewer, id string) (Task, er
 			FROM task_reviews w JOIN users q ON q.id = w.requested_by JOIN users v ON v.id = w.reviewer_id
 			WHERE w.task_id = t.id),
 		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', f.id, 'name', f.name, 'media_type', f.media_type, 'size', f.size,
-				'uploaded_by', `+person("u")+`, 'created_at', f.created_at, 'removed_at', f.expired_at) ORDER BY f.created_at, f.id), '[]')
+				'uploaded_by', `+person("u")+`, 'created_at', f.created_at, 'removed_at', f.expired_at,
+				'drive_id', CASE WHEN f.media_type LIKE 'video/%' AND f.expired_at IS NULL THEN f.drive_id END) ORDER BY f.created_at, f.id), '[]')
 			FROM task_files f JOIN users u ON u.id = f.uploaded_by
 			WHERE f.task_id = t.id AND f.status = 'ready' AND f.removed_at IS NULL)`+fromTasks+`WHERE t.id = $1`, id)
 	task, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Task])

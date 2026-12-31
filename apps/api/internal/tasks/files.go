@@ -76,6 +76,8 @@ func checkFile(kind, name string, size int64) (string, error) {
 	return media, nil
 }
 
+func isVideo(media string) bool { return strings.HasPrefix(media, "video/") }
+
 // sniff mencocokkan tanda awal isi file dengan tipe yang diklaim namanya.
 func sniff(media string, head []byte) bool {
 	box := ""
@@ -221,6 +223,11 @@ func (s *Service) FinishFile(ctx context.Context, cmd command.Command, actor vie
 	}
 	if err := s.verify(ctx, fileID, f); err != nil {
 		return Task{}, err
+	}
+	if isVideo(f.media) {
+		if err := s.drive.Share(ctx, f.driveID); err != nil {
+			return Task{}, storageError(err)
+		}
 	}
 	return run(ctx, s, cmd, readChanged, onTask(ctx, id, guard{action: Edit, revises: true}, func(tx pgx.Tx, actor viewer, t *Task) (entry, error) {
 		if err := uploadable(actor, t); err != nil {
@@ -372,6 +379,7 @@ func (s *Service) handleFinishFile(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleContent mengirim satu potongan; server web menyambungnya untuk browser.
+// Video ditolak agar tidak menghabiskan kuota transfer hosting; browser membukanya dari Google.
 func (s *Service) handleContent(w http.ResponseWriter, r *http.Request) {
 	id, ok := command.PathID(w, r, "id")
 	if !ok {
@@ -382,7 +390,7 @@ func (s *Service) handleContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, err := readFile(r.Context(), s.pool, id, fileID, "")
-	if err == nil && f.status != "ready" {
+	if err == nil && (f.status != "ready" || isVideo(f.media)) {
 		err = httpx.NotFound
 	}
 	if err == nil && s.drive == nil {
@@ -404,7 +412,7 @@ func (s *Service) handleContent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	kind := "attachment"
-	if r.URL.Query().Get("download") != "1" && (strings.HasPrefix(f.media, "video/") || strings.HasPrefix(f.media, "image/")) {
+	if r.URL.Query().Get("download") != "1" && strings.HasPrefix(f.media, "image/") {
 		kind = "inline"
 	}
 	header := w.Header()

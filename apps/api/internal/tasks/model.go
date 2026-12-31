@@ -95,6 +95,8 @@ type File struct {
 	UploadedBy Person     `json:"uploaded_by"`
 	CreatedAt  time.Time  `json:"created_at"`
 	RemovedAt  *time.Time `json:"removed_at"`
+	// DriveID hanya terisi untuk video, yang ditonton langsung dari Google.
+	DriveID *string `json:"drive_id"`
 }
 
 type Comment struct {

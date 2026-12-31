@@ -29,6 +29,7 @@ type taskReply struct {
 		ID, Name  string
 		Size      int64
 		RemovedAt *string `json:"removed_at"`
+		DriveID   *string `json:"drive_id"`
 	}
 
 	Kind           string

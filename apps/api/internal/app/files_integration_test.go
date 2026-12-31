@@ -97,7 +97,7 @@ func (h *harness) purge(server string, limit int) (int, error) {
 
 func TestUploadLifecycle(t *testing.T) {
 	t.Parallel()
-	h, _ := newFileHarness(t)
+	h, fake := newFileHarness(t)
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	reader, _ := signedIn(h, "lain", "staff")
 	task := alvin.newTask(alvinID, `,"kind":"content"`)
@@ -120,23 +120,12 @@ func TestUploadLifecycle(t *testing.T) {
 		t.Fatalf("%+v", again)
 	}
 
-	got := reader.do("GET", path+started.ID+"/content", "", "Range", "bytes=4-7")
-	if got.status != 206 || got.body != "ftyp" || got.header.Get("Content-Range") != fmt.Sprintf("bytes 4-7/%d", len(content)) ||
-		got.header.Get("Content-Type") != "video/mp4" || got.header.Get("Cache-Control") != "private, no-store" ||
-		got.header.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(got.header.Get("Content-Disposition"), "inline;") {
-		t.Fatalf("%d %q %v", got.status, got.body, got.header)
+	// Video ditonton langsung dari Google; server tidak pernah mengirim isinya.
+	if id := driveID(t, h, started.ID); done.Files[0].DriveID == nil || *done.Files[0].DriveID != id || !fake.Shared(id) {
+		t.Fatalf("video belum dapat ditonton: %+v", done.Files[0])
 	}
-	if got := reader.do("GET", path+started.ID+"/content", ""); got.status != 206 || got.body != content {
-		t.Fatalf("tanpa Range: %d, %d byte", got.status, len(got.body))
-	}
-	if got := reader.do("GET", path+started.ID+"/content?download=1", "", "Range", "bytes=0-"); !strings.HasPrefix(got.header.Get("Content-Disposition"), "attachment;") {
-		t.Fatal(got.header)
-	}
-	for _, bad := range []string{"bytes=999999-", "bytes=5-4", "bytes=-5", "bytes=0-1,3-4", "x"} {
-		if got := reader.do("GET", path+started.ID+"/content", "", "Range", bad); got.status != 416 || got.header.Get("Content-Range") != fmt.Sprintf("bytes */%d", len(content)) {
-			t.Fatalf("%s: %d %v", bad, got.status, got.header)
-		}
-	}
+	reader.do("GET", path+started.ID+"/content", "").want(t, 404, "NOT_FOUND")
+	reader.do("GET", path+started.ID+"/content?download=1", "").want(t, 404, "NOT_FOUND")
 
 	alvin.mutate("PATCH", "/tasks/"+task.ID, `{"expected_version":2,"kind":"flyer"}`).want(t, 422, "VALIDATION_FAILED")
 	gone := alvin.removeFile(done, started.ID).want(t, 200, "").task(t)
@@ -147,6 +136,50 @@ func TestUploadLifecycle(t *testing.T) {
 	alvin.mutate("PATCH", "/tasks/"+task.ID, `{"expected_version":3,"kind":"flyer"}`).want(t, 200, "")
 	if got := testutil.Scalar(t, h.owner, `SELECT string_agg(action, ',' ORDER BY created_at) FROM task_activity_logs WHERE action LIKE 'file.%'`); got != "file.add,file.delete" {
 		t.Fatal(got)
+	}
+}
+
+func TestFileContent(t *testing.T) {
+	t.Parallel()
+	h, fake := newFileHarness(t)
+	alvin, alvinID := signedIn(h, "alvin", "staff")
+	reader, _ := signedIn(h, "lain", "staff")
+	content := png + strings.Repeat("0123456789", 1000)
+	task := alvin.attach(alvin.newTask(alvinID, `,"kind":"flyer"`).ID, "a.png", content)
+	file := task.Files[0]
+	path := "/tasks/" + task.ID + "/files/" + file.ID + "/content"
+	if file.DriveID != nil || fake.Shared(driveID(t, h, file.ID)) {
+		t.Fatalf("flyer terbuka lewat tautan: %+v", file)
+	}
+	got := reader.do("GET", path, "", "Range", "bytes=1-3")
+	if got.status != 206 || got.body != "PNG" || got.header.Get("Content-Range") != fmt.Sprintf("bytes 1-3/%d", len(content)) ||
+		got.header.Get("Content-Type") != "image/png" || got.header.Get("Cache-Control") != "private, no-store" ||
+		got.header.Get("X-Content-Type-Options") != "nosniff" || !strings.HasPrefix(got.header.Get("Content-Disposition"), "inline;") {
+		t.Fatalf("%d %q %v", got.status, got.body, got.header)
+	}
+	if got := reader.do("GET", path, ""); got.status != 206 || got.body != content {
+		t.Fatalf("tanpa Range: %d, %d byte", got.status, len(got.body))
+	}
+	if got := reader.do("GET", path+"?download=1", "", "Range", "bytes=0-"); !strings.HasPrefix(got.header.Get("Content-Disposition"), "attachment;") {
+		t.Fatal(got.header)
+	}
+	for _, bad := range []string{"bytes=999999-", "bytes=5-4", "bytes=-5", "bytes=0-1,3-4", "x"} {
+		if got := reader.do("GET", path, "", "Range", bad); got.status != 416 || got.header.Get("Content-Range") != fmt.Sprintf("bytes */%d", len(content)) {
+			t.Fatalf("%s: %d %v", bad, got.status, got.header)
+		}
+	}
+}
+
+// Isi yang ditolak tidak boleh sempat terbuka untuk umum.
+func TestRejectedVideoStaysPrivate(t *testing.T) {
+	t.Parallel()
+	h, fake := newFileHarness(t)
+	alvin, alvinID := signedIn(h, "alvin", "staff")
+	task := alvin.newTask(alvinID, `,"kind":"content"`)
+	bad := alvin.send(task.ID, "a.mp4", "<html><script>alert(1)</script>")
+	alvin.finish(task.ID, bad.ID).want(t, 422, "VALIDATION_FAILED")
+	if fake.Shared(driveID(t, h, bad.ID)) {
+		t.Fatal("isi yang ditolak terbuka lewat tautan")
 	}
 }
 
@@ -220,19 +253,19 @@ func TestFilePermissions(t *testing.T) {
 	alvin, alvinID := signedIn(h, "alvin", "staff")
 	sultan, sultanID := signedIn(h, "sultan", "supervisor")
 	other, _ := signedIn(h, "lain", "staff")
-	task := alvin.act(alvin.newTask(alvinID, `,"kind":"content"`), "start", "").want(t, 200, "").task(t)
-	task = alvin.attach(task.ID, "a.mp4", mp4)
+	task := alvin.act(alvin.newTask(alvinID, `,"kind":"flyer"`), "start", "").want(t, 200, "").task(t)
+	task = alvin.attach(task.ID, "a.png", png)
 	file := task.Files[0].ID
-	pending := alvin.send(task.ID, "b.mp4", mp4)
+	pending := alvin.send(task.ID, "b.png", png)
 	for _, c := range []*client{other, sultan} {
-		c.startFile(task.ID, "a.mp4", 5).want(t, 403, "FORBIDDEN")
+		c.startFile(task.ID, "a.png", 5).want(t, 403, "FORBIDDEN")
 		c.finish(task.ID, pending.ID).want(t, 403, "FORBIDDEN")
 	}
 	other.removeFile(task, file).want(t, 403, "FORBIDDEN")
 	if out := sultan.removeFile(task, file).want(t, 422, "VALIDATION_FAILED"); out.Error.Fields["admin_override_reason"] == "" {
 		t.Fatal(out.body)
 	}
-	elsewhere := alvin.newTask(alvinID, `,"kind":"content"`)
+	elsewhere := alvin.newTask(alvinID, `,"kind":"flyer"`)
 	(&client{h: h}).do("GET", "/tasks/"+task.ID+"/files/"+file+"/content", "").want(t, 401, "SESSION_INVALID")
 	alvin.do("GET", "/tasks/"+elsewhere.ID+"/files/"+file+"/content", "").want(t, 404, "NOT_FOUND")
 	alvin.finish(elsewhere.ID, pending.ID).want(t, 404, "NOT_FOUND")
@@ -240,7 +273,7 @@ func TestFilePermissions(t *testing.T) {
 
 	locked := func(task taskReply, code string) {
 		t.Helper()
-		alvin.startFile(task.ID, "c.mp4", 5).want(t, 409, code)
+		alvin.startFile(task.ID, "c.png", 5).want(t, 409, code)
 		alvin.finish(task.ID, pending.ID).want(t, 409, code)
 		alvin.removeFile(task, file).want(t, 409, code)
 		if got := sultan.do("GET", "/tasks/"+task.ID+"/files/"+file+"/content", ""); got.status != 206 {
@@ -439,7 +472,7 @@ func TestPurgeFiles(t *testing.T) {
 		}
 	}
 	now := sultan.do("GET", "/tasks/"+old.ID, "").want(t, 200, "").task(t)
-	if len(now.Files) != 1 || now.Files[0].RemovedAt == nil || now.Files[0].Name != "lama.mp4" {
+	if len(now.Files) != 1 || now.Files[0].RemovedAt == nil || now.Files[0].DriveID != nil || now.Files[0].Name != "lama.mp4" {
 		t.Fatalf("riwayat video hilang: %+v", now.Files)
 	}
 	sultan.do("GET", "/tasks/"+old.ID+"/files/"+now.Files[0].ID+"/content", "").want(t, 404, "NOT_FOUND")

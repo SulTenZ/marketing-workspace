@@ -91,6 +91,22 @@ func TestDeleteIsIdempotent(t *testing.T) {
 	}
 }
 
+func TestShareOpensOneFileToLinkHolders(t *testing.T) {
+	client, fake := open(t)
+	id, other := fake.Put([]byte("isi")), fake.Put([]byte("isi"))
+	for range 2 {
+		if err := client.Share(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !fake.Shared(id) || fake.Shared(other) {
+		t.Fatalf("terbuka = %v, file lain = %v", fake.Shared(id), fake.Shared(other))
+	}
+	if err := client.Share(t.Context(), "tidak-ada"); !errors.Is(err, drive.ErrNotFound) {
+		t.Fatal(err)
+	}
+}
+
 func TestTokenIsSharedAndRenewed(t *testing.T) {
 	client, fake := open(t)
 	id := fake.Put([]byte("isi"))

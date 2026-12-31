@@ -207,7 +207,7 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai; diuji lokal, CI, dan preview.
 
 ## ADR-015 — File pekerjaan di Google Drive pemilik
 
-Tanggal: 31 Desember 2026 WITA. Status: dipilih; jalur unggah dan putar terbukti lewat deployment uji di Vercel.
+Tanggal: 31 Desember 2026 WITA. Status: dipakai; jalur putar video diganti ADR-017.
 
 **Izin.** Client OAuth Personal mode tipe Desktop dan scope `drive.file`: aplikasi hanya melihat file buatannya. `pnpm drive:auth` menulis kunci ke file privat di luar repository. Preview dan production memakai izin dan folder terpisah.
 
@@ -244,3 +244,19 @@ Tanggal: 31 Desember 2026 WITA. Status: dipakai.
 **Unggah dan unduh panjang.** Unggahan yang terhenti menyimpan sesinya dan dapat dilanjutkan selama halaman terbuka; aksi status dikunci sampai unggahan selesai atau dibatalkan. Fungsi Vercel berhenti setelah 300 detik, sehingga file dikirim dengan ETag dari ID file. Uji lokal dengan server yang memutus koneksi: Chrome melanjutkan dari byte terakhir bila ada ETag dan mengulang dari nol tanpa ETag. Unduhan lebih dari 300 detik di Vercel belum diuji.
 
 **Batas yang diketahui.** Staff masih dapat memilih tipe Lainnya untuk pekerjaan yang sebenarnya konten. File yang dihapus tetap memakai ruang Drive sampai pembersihan berikutnya. File di Drive tidak termasuk backup database.
+
+## ADR-017 — Video diputar langsung dari Google Drive
+
+Tanggal: 31 Desember 2026 WITA. Status: dipakai; menggantikan jalur putar video pada ADR-015.
+
+**Alasan.** Paket Vercel Hobby memberi 10 GB Fast Origin Transfer per bulan. Uji putar video 500 MB menghabiskan 16,76 GB dalam satu hari, karena satu kali tonton memakai sekitar dua kali ukuran video. Kuota itu berlaku untuk seluruh proyek dalam tim.
+
+**Keputusan.** Setelah isi video lolos pemeriksaan, API memberi izin `anyone`/`reader` tanpa dapat dicari, hanya pada file itu. Halaman tugas menampilkan pemutar Google Drive, dan API menolak mengirim isi video. Gambar dan dokumen tetap privat lewat server.
+
+**Pilihan lain.** Cloudflare R2 menjaga video tetap privat, tetapi memerlukan metode pembayaran yang tidak dimiliki pemilik. Izin per akun Google memerlukan email setiap pengguna, sedangkan aplikasi hanya memakai username. Membuka satu folder ikut membuka dokumen.
+
+**Akibat.** Siapa pun yang memegang tautan dapat menonton tanpa login sampai video dihapus. Video yang dihapus atau diganti baru hilang pada pembersihan harian berikutnya. Menonaktifkan akun tidak mencabut tautan yang sudah disalin.
+
+**Hasil uji.** Video 10 detik berukuran 2,5 MB diputar di Chrome tanpa login, baik di halaman Drive maupun di dalam iframe dengan CSP aplikasi, dan dapat diunduh. Google memerlukan sekitar 2,5 menit untuk memprosesnya sebelum dapat diputar.
+
+**Belum terbukti.** Lama proses untuk video besar, pemutaran di HP, dan browser yang memblokir isi pihak ketiga.

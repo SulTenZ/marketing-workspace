@@ -26,6 +26,8 @@ export default defineConfig({
 					// Isi file dikirim langsung ke sesi unggah Google Drive.
 					'connect-src': ['self', uploadOrigin],
 					'img-src': ['self', 'data:'],
+					// Pemutar video hasil kerja.
+					'frame-src': ['https://drive.google.com'],
 					'object-src': ['none'],
 					'base-uri': ['none'],
 					'form-action': ['self'],

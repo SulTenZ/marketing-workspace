@@ -1131,6 +1131,7 @@ paths:
       description: |
         Selalu 206. Tanpa Range, potongan dimulai dari byte 0. Dokumen selalu dikirim
         sebagai unduhan. Server web menyambung potongan untuk browser pada `/files/...`.
+        Video selalu 404: browser membukanya langsung dari Google lewat `drive_id`.
       parameters:
         - $ref: '#/components/parameters/TaskId'
         - $ref: '#/components/parameters/FileId'
@@ -1508,7 +1509,7 @@ components:
         is_checked: { type: boolean }
     TaskFile:
       type: object
-      required: [id, name, media_type, size, uploaded_by, created_at, removed_at]
+      required: [id, name, media_type, size, uploaded_by, created_at, removed_at, drive_id]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -1521,6 +1522,12 @@ components:
           format: date-time
           nullable: true
           description: Video sudah dihapus otomatis; isinya tidak dapat dibuka lagi.
+        drive_id:
+          type: string
+          nullable: true
+          description: >-
+            ID Google Drive, hanya untuk video yang masih ada. Siapa pun yang memegang ID ini
+            dapat menonton videonya.
     FileUpload:
       type: object
       required: [file_id, upload_url, media_type]
