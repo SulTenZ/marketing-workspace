@@ -18,9 +18,11 @@
 	import { TaskEditor } from './editor.svelte.js';
 	import Links from './links.svelte';
 	import ReasonDialog from './reason-dialog.svelte';
+	import RequestReviewDialog from './request-review-dialog.svelte';
+	import ReviewPanel from './review-panel.svelte';
 	import TaskBadges from './task-badges.svelte';
 	import TaskDialog from './task-dialog.svelte';
-	import { TaskRunner, type Task } from './tasks.svelte.js';
+	import { mustReview, TaskRunner, type Task } from './tasks.svelte.js';
 
 	let { id }: { id: string } = $props();
 	const session = getSession();
@@ -101,6 +103,9 @@
 					<Button variant="outline" onclick={() => (editing = task)}>Ubah</Button>
 				{/if}
 			</div>
+			{#if task.requires_review && task.status !== 'done'}
+				<p class="text-sm text-muted-foreground">{mustReview}</p>
+			{/if}
 			{#if task.archived_at}
 				<p class="text-sm text-muted-foreground">
 					Tugas ini diarsipkan dan hanya dapat dibaca. Pulihkan untuk mengubahnya.
@@ -113,6 +118,12 @@
 			<dd class="wrap-anywhere">
 				{task.assignee.display_name}{task.assignee.is_active ? '' : ' (nonaktif)'}
 			</dd>
+			{#if task.reviewer}
+				<dt class="text-muted-foreground">Reviewer</dt>
+				<dd class="wrap-anywhere">
+					{task.reviewer.display_name}{task.reviewer.is_active ? '' : ' (nonaktif)'}
+				</dd>
+			{/if}
 			<dt class="text-muted-foreground">Dibuat oleh</dt>
 			<dd class="wrap-anywhere">
 				{task.creator.display_name} · {formatInstant(task.created_at)}
@@ -132,6 +143,7 @@
 			<dd class="wrap-anywhere whitespace-pre-wrap">{task.description || 'Tidak ada.'}</dd>
 		</dl>
 
+		{#if task.reviews.length}<ReviewPanel reviews={task.reviews} />{/if}
 		{#if task.needs_override_reason && task.allowed_actions.includes('edit')}
 			<TextAreaField
 				label="Alasan mengubah checklist atau link"
@@ -169,7 +181,9 @@
 								<span class="font-medium">{entry.actor.display_name}</span>
 								{activityLabel[entry.action] ?? entry.action}{detail ? `: ${detail}` : ''}
 							</p>
-							{#if entry.reason}<p class="whitespace-pre-wrap">Alasan: {entry.reason}</p>{/if}
+							{#if entry.reason}<p class="whitespace-pre-wrap">
+									{entry.action === 'review.request_changes' ? 'Catatan' : 'Alasan'}: {entry.reason}
+								</p>{/if}
 							<p class="text-muted-foreground">{formatInstant(entry.created_at)}</p>
 						</li>
 					{/each}
@@ -195,6 +209,8 @@
 		}}
 	/>
 {/if}
-{#if runner.asking}
+{#if runner.asking?.action === 'request_review'}
+	<RequestReviewDialog {runner} task={runner.asking.task} />
+{:else if runner.asking}
 	<ReasonDialog {runner} {...runner.asking} />
 {/if}

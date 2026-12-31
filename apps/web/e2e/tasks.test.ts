@@ -1,21 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
-import { open } from './session';
+import { expect, test } from '@playwright/test';
+import { create, open } from './session';
 
 // Judul unik agar dapat dijalankan berulang pada database yang sama.
 const run = Date.now().toString(36);
-
-async function create(
-	page: Page,
-	title: string,
-	fill?: (dialog: ReturnType<Page['getByRole']>) => Promise<void>
-) {
-	await page.getByRole('button', { name: 'Tambah tugas' }).click();
-	const dialog = page.getByRole('dialog');
-	await dialog.getByLabel('Judul').fill(title);
-	await fill?.(dialog);
-	await dialog.getByRole('button', { name: 'Buat tugas' }).click();
-	await expect(dialog).toHaveCount(0);
-}
 
 for (const username of ['supervisor', 'staff']) {
 	test(`${username} membuat, mengerjakan, dan menyelesaikan tugasnya sendiri`, async ({

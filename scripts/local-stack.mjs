@@ -81,7 +81,7 @@ const status = await withPostgres(async ({ url, sql }) => {
       console.log(`\nBuka ${origin}\nAkun contoh: supervisor atau staff, password: ${password}\nCtrl-C untuk berhenti.\n`);
       return await interrupted;
     }
-    const tests = spawn('pnpm', ['exec', 'playwright', 'test'], {
+    const tests = spawn('pnpm', ['exec', 'playwright', 'test', ...process.argv.slice(3)], {
       cwd: web, stdio: 'inherit', env: { ...process.env, E2E_ORIGIN: origin, E2E_PASSWORD: password },
     });
     const [code] = await Promise.race([once(tests, 'exit'), interrupted.then((c) => [c])]);

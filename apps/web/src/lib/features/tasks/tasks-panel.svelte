@@ -14,6 +14,7 @@
 	import { getSession } from '#lib/features/auth/session.svelte.js';
 	import { PagedList } from '#lib/shared/paged.svelte.js';
 	import { poll } from '#lib/shared/poll.js';
+	import RequestReviewDialog from './request-review-dialog.svelte';
 	import ReasonDialog from './reason-dialog.svelte';
 	import ScopeToggle from './scope-toggle.svelte';
 	import TaskBoard from './task-board.svelte';
@@ -21,6 +22,7 @@
 	import TaskDialog from './task-dialog.svelte';
 	import {
 		activePeople,
+		kindLabel,
 		priorityLabel,
 		statusLabel,
 		TaskRunner,
@@ -43,6 +45,7 @@
 			scope,
 			status: status ?? (param('status') || undefined),
 			priority: param('priority') || undefined,
+			kind: param('kind') || undefined,
 			assignee_id: (scope === 'team' && param('assignee_id')) || undefined,
 			overdue: param('overdue') === 'true' || undefined,
 			archived: param('archived') === 'true' || undefined,
@@ -52,7 +55,7 @@
 		return (await session.api.GET('/tasks', { params: { query } })).data!;
 	};
 	const list = new PagedList<TaskSummary>(load());
-	const columns = (['todo', 'in_progress', 'done'] as const).map((status) => ({
+	const columns = (['todo', 'in_progress', 'review', 'done'] as const).map((status) => ({
 		status,
 		list: new PagedList<TaskSummary>(load(status))
 	}));
@@ -89,7 +92,9 @@
 		});
 	}
 	const filtered = $derived(
-		['q', 'status', 'priority', 'assignee_id', 'overdue', 'archived'].some((name) => param(name))
+		['q', 'status', 'priority', 'kind', 'assignee_id', 'overdue', 'archived'].some((name) =>
+			param(name)
+		)
 	);
 </script>
 
@@ -158,6 +163,14 @@
 		/>
 	{/if}
 	<SelectField
+		label="Tipe tugas"
+		bind:value={() => param('kind'), (kind) => set({ kind })}
+		options={[
+			{ value: '', label: 'Semua tipe' },
+			...Object.entries(kindLabel).map(([value, label]) => ({ value, label }))
+		]}
+	/>
+	<SelectField
 		label="Prioritas"
 		bind:value={() => param('priority'), (priority) => set({ priority })}
 		options={[
@@ -223,6 +236,8 @@
 		}}
 	/>
 {/if}
-{#if runner.asking}
+{#if runner.asking?.action === 'request_review'}
+	<RequestReviewDialog {runner} task={runner.asking.task} />
+{:else if runner.asking}
 	<ReasonDialog {runner} {...runner.asking} />
 {/if}

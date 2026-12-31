@@ -9,7 +9,14 @@
 	import { getSession } from '#lib/features/auth/session.svelte.js';
 	import { FormState } from '#lib/shared/form.svelte.js';
 	import { fromInputs, toInputs } from './deadline.js';
-	import { activePeople, priorityLabel, type Person, type Task } from './tasks.svelte.js';
+	import {
+		activePeople,
+		kindLabel,
+		mustReview,
+		priorityLabel,
+		type Person,
+		type Task
+	} from './tasks.svelte.js';
 
 	let {
 		task,
@@ -20,6 +27,7 @@
 	const session = getSession();
 	const form = new FormState();
 	const toDraft = (from: Task | null) => ({
+		kind: from?.kind ?? ('other' as const),
 		title: from?.title ?? '',
 		description: from?.description ?? '',
 		assignee_id: from?.assignee.id ?? session.user!.id,
@@ -49,6 +57,18 @@
 			label: id === session.user!.id ? `${display_name} (saya)` : display_name
 		}));
 	});
+	const published = (kind?: string) => kind === 'content' || kind === 'flyer';
+	// Server menolak Staff yang mengganti Konten atau Flyer ke tipe tanpa review wajib.
+	const kinds = $derived(
+		Object.entries(kindLabel)
+			.filter(
+				([kind]) => session.user!.role === 'supervisor' || !published(base?.kind) || published(kind)
+			)
+			.map(([value, label]) => ({ value, label }))
+	);
+	const reviewed = $derived(
+		published(draft.kind) && people.find(({ id }) => id === draft.assignee_id)?.role === 'staff'
+	);
 	const nameOf = (id?: string) => options.find(({ value }) => value === id)?.label;
 
 	async function loadPeople() {
@@ -66,6 +86,7 @@
 		const before = toDraft(base);
 		const deadline = draft.date !== before.date || draft.time !== before.time;
 		return {
+			...(draft.kind !== before.kind && { kind: draft.kind }),
 			...(draft.title !== before.title && { title: draft.title.trim() }),
 			...(draft.description !== before.description && { description: draft.description }),
 			...(draft.assignee_id !== before.assignee_id && { assignee_id: draft.assignee_id }),
@@ -96,6 +117,7 @@
 				: await session.api.POST('/tasks', {
 						params: { header },
 						body: {
+							kind: draft.kind,
 							title: draft.title.trim(),
 							description: draft.description,
 							assignee_id: draft.assignee_id,
@@ -150,6 +172,13 @@
 	{#if form.error?.code === 'VERSION_CONFLICT'}
 		<Button variant="outline" onclick={rebase}>Muat data terbaru, simpan isian saya</Button>
 	{/if}
+	<SelectField
+		label="Tipe tugas"
+		bind:value={draft.kind}
+		error={errors.kind}
+		hint={note(notes.kind && kindLabel[notes.kind]) ?? (reviewed ? mustReview : undefined)}
+		options={kinds}
+	/>
 	<Field
 		label="Judul"
 		autocomplete="off"

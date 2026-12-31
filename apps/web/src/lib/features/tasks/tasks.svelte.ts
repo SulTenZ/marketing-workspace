@@ -9,11 +9,8 @@ export type Task = Schemas['Task'];
 export type TaskSummary = Schemas['TaskSummary'];
 export type Status = Schemas['TaskStatus'];
 export type Person = Schemas['UserSummary'];
-/** Aksi tanpa isian selain alasan; edit, komentar, dan keputusan review memiliki form sendiri. */
-export type Transition = Exclude<
-	Schemas['TaskAction'],
-	'edit' | 'comment' | 'request_review' | 'approve' | 'request_changes' | 'cancel_review'
->;
+/** Aksi yang mengubah status atau arsip; edit dan komentar memiliki form sendiri. */
+export type Transition = Exclude<Schemas['TaskAction'], 'edit' | 'comment'>;
 
 export const statusLabel: Record<Status, string> = {
 	todo: 'Belum Dimulai',
@@ -22,13 +19,24 @@ export const statusLabel: Record<Status, string> = {
 	done: 'Selesai'
 };
 export const priorityLabel = { low: 'Rendah', medium: 'Sedang', high: 'Tinggi' } as const;
+export const kindLabel: Record<Schemas['TaskKind'], string> = {
+	content: 'Konten',
+	flyer: 'Flyer',
+	document: 'Dokumen',
+	other: 'Lainnya'
+};
+export const mustReview = 'Konten dan flyer dari Staff harus disetujui Supervisor.';
 export const transitionLabel: Record<Transition, string> = {
 	start: 'Mulai',
 	complete: 'Tandai Selesai',
 	return_to_todo: 'Kembalikan ke Belum Dimulai',
 	archive: 'Arsipkan',
 	restore: 'Pulihkan',
-	reopen: 'Buka Kembali'
+	reopen: 'Buka Kembali',
+	request_review: 'Minta Review',
+	approve: 'Setujui',
+	request_changes: 'Minta Revisi',
+	cancel_review: 'Batalkan Review'
 };
 const done: Record<Transition, string> = {
 	start: 'Tugas dimulai.',
@@ -36,8 +44,15 @@ const done: Record<Transition, string> = {
 	return_to_todo: 'Tugas dikembalikan.',
 	archive: 'Tugas diarsipkan.',
 	restore: 'Tugas dipulihkan.',
-	reopen: 'Tugas dibuka kembali.'
+	reopen: 'Tugas dibuka kembali.',
+	request_review: 'Review diminta.',
+	approve: 'Tugas disetujui.',
+	request_changes: 'Revisi diminta.',
+	cancel_review: 'Review dibatalkan.'
 };
+
+/** Aksi yang langsung jalan tanpa dialog. */
+const immediate: Transition[] = ['start', 'complete', 'approve'];
 
 export async function activePeople(session: Session): Promise<Person[]> {
 	const { data } = await session.api.GET('/users', {
@@ -55,7 +70,7 @@ export function explain(error: ApiError): string {
 /** Menjalankan aksi status dari tombol maupun drag, dengan aturan dan pesan yang sama. */
 export class TaskRunner {
 	form = new FormState();
-	/** Aksi yang menunggu alasan dari pengguna. */
+	/** Aksi yang menunggu alasan, catatan, atau reviewer dari pengguna. */
 	asking = $state.raw<{ task: TaskSummary; action: Transition } | null>(null);
 
 	constructor(
@@ -64,7 +79,7 @@ export class TaskRunner {
 	) {}
 
 	async begin(task: TaskSummary, action: Transition) {
-		if (action !== 'start' && action !== 'complete') {
+		if (!immediate.includes(action)) {
 			this.form = new FormState();
 			this.asking = { task, action };
 			return;
@@ -76,28 +91,65 @@ export class TaskRunner {
 		if (this.form.error.status === 409) this.changed(null);
 	}
 
-	async run(task: TaskSummary, action: Transition, reason = ''): Promise<boolean> {
+	/** input adalah alasan, catatan revisi, atau id reviewer sesuai aksinya. */
+	async run(task: TaskSummary | Task, action: Transition, input = ''): Promise<boolean> {
 		let result: Task | null = null;
-		const saved = await this.form.submit([task.id, task.version, action, reason], async (key) => {
-			const params = { path: { id: task.id }, header: { 'Idempotency-Key': key } };
-			const expected_version = task.version;
-			const slug = action.replaceAll('_', '-');
-			const { data } =
-				action === 'start' || action === 'complete'
-					? await this.session.api.POST(`/tasks/{id}/${slug}` as '/tasks/{id}/start', {
-							params,
-							body: { expected_version }
-						})
-					: await this.session.api.POST(`/tasks/{id}/${slug}` as '/tasks/{id}/archive', {
-							params,
-							body: { expected_version, reason }
-						});
-			result = data!.data;
+		const saved = await this.form.submit([task.id, task.version, action, input], async (key) => {
+			result = (await this.send(task, action, input, key)).data!.data;
 		});
 		if (!saved) return false;
 		toast.success(done[action]);
 		this.asking = null;
 		this.changed(result);
 		return true;
+	}
+
+	private async send(task: TaskSummary | Task, action: Transition, input: string, key: string) {
+		const { api } = this.session;
+		const header = { 'Idempotency-Key': key };
+		const params = { path: { id: task.id }, header };
+		const expected_version = task.version;
+		switch (action) {
+			case 'start':
+			case 'complete':
+				return api.POST(`/tasks/{id}/${action}` as '/tasks/{id}/start', {
+					params,
+					body: { expected_version }
+				});
+			case 'request_review':
+				return api.POST('/tasks/{id}/request-review', {
+					params,
+					body: { expected_version, reviewer_id: input }
+				});
+			case 'approve':
+			case 'request_changes':
+			case 'cancel_review': {
+				// Kartu tidak membawa putaran; expected_version tetap menolak kartu yang basi.
+				const { reviews } =
+					'reviews' in task
+						? task
+						: (await api.GET('/tasks/{id}', { params: { path: { id: task.id } } })).data!.data;
+				const review = { params: { path: { id: task.id, review_id: reviews[0].id }, header } };
+				if (action === 'approve')
+					return api.POST('/tasks/{id}/reviews/{review_id}/approve', {
+						...review,
+						body: { expected_version }
+					});
+				if (action === 'request_changes')
+					return api.POST('/tasks/{id}/reviews/{review_id}/request-changes', {
+						...review,
+						body: { expected_version, note: input }
+					});
+				return api.POST('/tasks/{id}/reviews/{review_id}/cancel', {
+					...review,
+					body: { expected_version, reason: input }
+				});
+			}
+			default:
+				return api.POST(`/tasks/{id}/${action.replaceAll('_', '-')}` as '/tasks/{id}/archive', {
+					params,
+					body: { expected_version, reason: input }
+				});
+		}
 	}
 }

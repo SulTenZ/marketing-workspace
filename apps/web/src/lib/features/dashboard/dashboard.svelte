@@ -10,6 +10,7 @@
 	import { activityLabel } from '#lib/features/tasks/activity.js';
 	import ScopeToggle from '#lib/features/tasks/scope-toggle.svelte';
 	import TaskDialog from '#lib/features/tasks/task-dialog.svelte';
+	import { kindLabel, type TaskSummary } from '#lib/features/tasks/tasks.svelte.js';
 	import { formatInstant } from '#lib/shared/format.js';
 	import { poll } from '#lib/shared/poll.js';
 
@@ -18,11 +19,13 @@
 	const session = getSession();
 	let scope = $state<'mine' | 'team'>('mine');
 	let data = $state.raw<Dashboard | null>(null);
+	let reviewing = $state.raw<TaskSummary[]>([]);
 	let failed = $state(false);
 	let creating = $state(false);
 	const cards = [
 		{ key: 'todo', label: 'Belum Dimulai', query: 'status=todo' },
 		{ key: 'in_progress', label: 'Dikerjakan', query: 'status=in_progress' },
+		{ key: 'review', label: 'Menunggu Review', query: 'status=review' },
 		{ key: 'done', label: 'Selesai', query: 'status=done' },
 		{ key: 'overdue', label: 'Terlambat', query: 'overdue=true' }
 	] as const;
@@ -30,9 +33,13 @@
 	async function load() {
 		const wanted = scope;
 		try {
-			const result = await session.api.GET('/dashboard', { params: { query: { scope: wanted } } });
+			const [result, waiting] = await Promise.all([
+				session.api.GET('/dashboard', { params: { query: { scope: wanted } } }),
+				session.api.GET('/tasks', { params: { query: { reviewing: true, limit: 100 } } })
+			]);
 			if (wanted !== scope) return;
 			data = result.data!.data;
+			reviewing = waiting.data!.data;
 			failed = false;
 		} catch (error) {
 			if (!(error instanceof ApiError)) throw error;
@@ -50,6 +57,25 @@
 	<Button onclick={() => (creating = true)}>Tambah tugas</Button>
 </div>
 <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8">
+	{#if reviewing.length}
+		<section class="grid gap-3" aria-labelledby="judul-review">
+			<h2 id="judul-review" class="text-lg font-medium">Perlu dicek</h2>
+			<ul class="divide-y rounded-lg border text-sm">
+				{#each reviewing as task (task.id)}
+					<li class="p-3 wrap-anywhere">
+						<a
+							href={resolve('/(app)/tasks/[id]', { id: task.id })}
+							class="rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring"
+							>TASK-{task.number} {task.title}</a
+						>
+						<span class="block text-muted-foreground"
+							>{kindLabel[task.kind]} dari {task.assignee.display_name}</span
+						>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{/if}
 	<section class="grid gap-4" aria-label="Ringkasan tugas">
 		<ScopeToggle
 			label="Cakupan"
@@ -65,7 +91,7 @@
 			}}
 		/>
 		{#if data}
-			<ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+			<ul class="grid grid-cols-2 gap-3 lg:grid-cols-5">
 				{#each cards as card (card.key)}
 					<li>
 						<a

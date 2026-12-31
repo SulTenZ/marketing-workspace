@@ -11,6 +11,7 @@
 	let { runner, task, action }: { runner: TaskRunner; task: TaskSummary; action: Transition } =
 		$props();
 	let reason = $state('');
+	const label = $derived(action === 'request_changes' ? 'Catatan revisi' : 'Alasan');
 </script>
 
 <FormDialog
@@ -23,9 +24,9 @@
 	onclose={() => (runner.asking = null)}
 >
 	<TextAreaField
-		label="Alasan"
+		{label}
 		maxlength={5000}
 		bind:value={reason}
-		error={runner.form.error?.fields.reason}
+		error={runner.form.error?.fields.reason ?? runner.form.error?.fields.note}
 	/>
 </FormDialog>

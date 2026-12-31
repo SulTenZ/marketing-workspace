@@ -6,6 +6,7 @@
 	import type { PagedList } from '#lib/shared/paged.svelte.js';
 	import TaskCard from './task-card.svelte';
 	import {
+		mustReview,
 		statusLabel,
 		type Status,
 		type TaskRunner,
@@ -24,7 +25,9 @@
 	const moves: Record<string, Transition> = {
 		'todo>in_progress': 'start',
 		'in_progress>todo': 'return_to_todo',
-		'in_progress>done': 'complete'
+		'in_progress>done': 'complete',
+		'in_progress>review': 'request_review',
+		'review>done': 'approve'
 	};
 
 	/** Kartu tidak dipindah sebelum server menyetujui, sehingga penolakan tidak perlu dibatalkan. */
@@ -32,20 +35,36 @@
 		const task = dragged;
 		dragged = over = null;
 		if (!task || task.status === target) return;
-		const action = moves[`${task.status}>${target}`];
+		const move = `${task.status}>${target}`;
+		const can = (each: Transition) => task.allowed_actions.includes(each);
+		// Reviewer mengembalikan tugas dengan catatan; yang lain menarik kembali permintaannya.
+		const action =
+			move === 'review>in_progress'
+				? can('request_changes')
+					? 'request_changes'
+					: 'cancel_review'
+				: moves[move];
 		if (!action) {
 			toast.error(
 				task.status === 'done'
 					? 'Tugas yang sudah selesai tidak dapat dipindahkan.'
-					: 'Mulai tugas dahulu sebelum menandainya selesai.'
+					: task.status === 'review'
+						? 'Batalkan review dahulu sebelum mengembalikan tugas.'
+						: 'Mulai tugas dahulu sebelum memindahkannya ke sini.'
 			);
-		} else if (!task.allowed_actions.includes(action)) {
-			toast.error('Hanya penanggung jawab yang dapat memindahkan tugas ini.');
+		} else if (!can(action)) {
+			toast.error(
+				action === 'complete' && can('request_review')
+					? mustReview
+					: action === 'approve'
+						? 'Hanya reviewer yang dapat menyetujui tugas ini.'
+						: 'Hanya penanggung jawab yang dapat memindahkan tugas ini.'
+			);
 		} else void runner.begin(task, action);
 	}
 </script>
 
-<div class="grid gap-4 lg:grid-cols-3">
+<div class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
 	{#each columns as { status, list } (status)}
 		<section
 			aria-label={statusLabel[status]}

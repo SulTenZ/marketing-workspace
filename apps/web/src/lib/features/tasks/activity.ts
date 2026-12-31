@@ -6,6 +6,11 @@ export const activityLabel: Record<string, string> = {
 	'task.complete': 'menandai selesai',
 	'task.archive': 'mengarsipkan tugas',
 	'task.restore': 'memulihkan tugas',
+	'task.reopen': 'membuka kembali tugas',
+	'review.request': 'meminta review',
+	'review.approve': 'menyetujui',
+	'review.request_changes': 'meminta revisi',
+	'review.cancel': 'membatalkan review',
 	'checklist.add': 'menambah checklist',
 	'checklist.update': 'memperbarui checklist',
 	'checklist.delete': 'menghapus checklist',
@@ -18,6 +23,7 @@ export const activityLabel: Record<string, string> = {
 };
 
 const fieldLabel: Record<string, string> = {
+	kind: 'tipe',
 	title: 'judul',
 	description: 'deskripsi',
 	assignee_id: 'penanggung jawab',
