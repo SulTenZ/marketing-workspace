@@ -204,3 +204,27 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai; diuji lokal, CI, dan preview.
 **UI.** Tombol berasal dari `allowed_actions`, dan drag papan memanggil aksi yang sama. Kartu baru berpindah setelah server menyetujui. Filter tersimpan di URL. Saat konflik, isian pengguna dipertahankan dan nilai server ditampilkan di sampingnya. Drag memakai fitur bawaan browser tanpa dependency; di layar sentuh tersedia tombol.
 
 **Ditunda.** Kolom reviewer dan requires_review sudah ada di schema, tetapi belum dibuka API sampai M3, termasuk Reopen. Inbox penugasan sudah ditulis; halamannya hadir di M6.
+
+## ADR-015 — File pekerjaan di Google Drive pemilik
+
+Tanggal: 31 Desember 2026 WITA. Status: dipilih; jalur unggah dan putar terbukti lewat deployment uji di Vercel.
+
+**Izin.** Client OAuth Personal mode tipe Desktop dan scope `drive.file`: aplikasi hanya melihat file buatannya. `pnpm drive:auth` menulis kunci ke file privat di luar repository. Preview dan production memakai izin dan folder terpisah.
+
+**Alur.** API membuat sesi unggah resumable, lalu browser mengirim potongan langsung ke Google sehingga batas body Vercel 4,5 MB tidak berlaku. Untuk melihat file, API membaca Drive maksimal 4 MiB per permintaan dan server web menyambungnya menjadi satu respons, dengan satu potongan diambil di depan.
+
+**Hasil uji** dari satu laptop, video 1080p 14 Mbps sebesar 524.712.474 byte:
+
+| Uji | Hasil |
+|---|---|
+| Unggah dari Chrome | 740 detik, setara ±5,7 Mbps; dibatasi koneksi laptop |
+| TCP diputus pada 12,6 MB | Lanjut dari byte 12.320.768; header `Range` pada 308 terbaca browser |
+| Mulai putar | Chrome ±1 detik; WebKit 2,6 detik |
+| Geser | Chrome 1,7 detik; WebKit 2,3–3,6 detik |
+| Jeda 68 detik dengan batas fungsi 60 detik | Kedua browser meminta ulang dan melanjutkan |
+| Transfer lewat Vercel | ±2 MB/detik; koneksi laptop sendiri 2,3 MB/detik |
+| Satu potongan 4 MiB dari Drive | 570–795 ms di fungsi |
+
+`files.generateIds`, `about.get`, dan `Range` dengan `alt=media` bekerja memakai `drive.file`. Mengambil empat potongan sekaligus tidak lebih cepat pada koneksi ini.
+
+**Belum terbukti.** Masa berlaku refresh token Personal mode lebih dari 7 hari; Safari di iPhone, dilewati atas permintaan pemilik; pemakaian transfer paket Vercel, karena setiap tontonan melewati Vercel sebesar data yang diputar.
