@@ -30,6 +30,12 @@
 		'review>done': 'approve'
 	};
 
+	/** Kolom dimuat sendiri-sendiri; kartu lama disembunyikan bila kolom lain memuat versi lebih baru. */
+	const moved = (task: TaskSummary) =>
+		columns.some(({ list }) =>
+			list.items.some(({ id, version }) => id === task.id && version > task.version)
+		);
+
 	/** Kartu tidak dipindah sebelum server menyetujui, sehingga penolakan tidak perlu dibatalkan. */
 	function drop(target: Status) {
 		const task = dragged;
@@ -91,7 +97,7 @@
 				<LoadError retry={() => list.reload()} />
 			{:else}
 				<ul class="grid gap-3">
-					{#each list.items as task (task.id)}
+					{#each list.items.filter((task) => !moved(task)) as task (task.id)}
 						<li
 							class="cursor-grab rounded-md border bg-background p-3 shadow-xs active:cursor-grabbing"
 							draggable="true"

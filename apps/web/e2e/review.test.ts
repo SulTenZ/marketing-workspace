@@ -79,6 +79,11 @@ test('papan memindahkan tugas lewat review', async ({ browser }) => {
 	const column = (page: Page, name: string) => page.getByRole('region', { name });
 	const card = (page: Page) => page.getByRole('listitem').filter({ hasText: title });
 	await create(staff, title, async (dialog) => void (await content(dialog)));
+	// Kolom asal lambat dimuat ulang; kartu tetap hanya tampil sekali.
+	await staff.route(/\/tasks\?.*status=todo/, async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.continue();
+	});
 	await card(staff).dragTo(column(staff, 'Dikerjakan'));
 	await expect(column(staff, 'Dikerjakan').getByText(title)).toBeVisible();
 	await card(staff).dragTo(column(staff, 'Selesai'));
