@@ -15,7 +15,8 @@ info:
     `PASSWORD_CHANGE_REQUIRED` dan `FORBIDDEN` (403), `VERSION_CONFLICT`,
     `IDEMPOTENCY_CONFLICT`, `IDENTIFIER_TAKEN` dan `LAST_SUPERVISOR` (409), `VALIDATION_FAILED` (422), `RATE_LIMITED` (429).
     Tugas menambah 409 `INVALID_TRANSITION`, `REOPEN_REQUIRED`, `TASK_ARCHIVED`,
-    `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`; deaktivasi akun menambah 409
+    `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`, `REVIEW_REQUIRED` serta 403
+    `SELF_APPROVAL_FORBIDDEN`; deaktivasi akun menambah 409
     `ACTIVE_RESPONSIBILITIES`.
 servers:
   - url: /api/v1
@@ -440,6 +441,13 @@ paths:
           name: assignee_id
           schema: { type: string, format: uuid }
         - in: query
+          name: kind
+          schema: { $ref: '#/components/schemas/TaskKind' }
+        - in: query
+          name: reviewing
+          description: true hanya menampilkan tugas yang menunggu review pengguna ini; scope diabaikan.
+          schema: { type: boolean, default: false }
+        - in: query
           name: overdue
           schema: { type: boolean, default: false }
         - in: query
@@ -657,6 +665,154 @@ paths:
           CsrfHeader: []
       parameters:
         - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/reopen:
+    post:
+      tags: [tasks]
+      operationId: reopenTask
+      summary: Buka kembali tugas selesai
+      description: |
+        Data penyelesaian dikosongkan; riwayatnya tetap ada. Alasan juga menjadi alasan override.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/request-review:
+    post:
+      tags: [tasks]
+      operationId: requestReview
+      summary: Minta review
+      description: |
+        Hanya PIC. Reviewer harus orang lain yang aktif, dan Supervisor bila requires_review.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/reviews/{review_id}/approve:
+    post:
+      tags: [tasks]
+      operationId: approveReview
+      summary: Setujui
+      description: |
+        Hanya reviewer putaran ini. Tugas menjadi selesai dengan metode review-approved.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/ReviewId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionOnly' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/reviews/{review_id}/request-changes:
+    post:
+      tags: [tasks]
+      operationId: requestChanges
+      summary: Minta revisi
+      description: |
+        Hanya reviewer putaran ini. Tugas kembali dikerjakan.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/ReviewId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndNote' }
+      responses:
+        '200': { $ref: '#/components/responses/TaskResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /tasks/{id}/reviews/{review_id}/cancel:
+    post:
+      tags: [tasks]
+      operationId: cancelReview
+      summary: Batalkan review
+      description: |
+        Pembuat, PIC, atau Supervisor. Alasan juga menjadi alasan override.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/TaskId'
+        - $ref: '#/components/parameters/ReviewId'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -1004,6 +1160,11 @@ components:
       name: item_id
       required: true
       schema: { type: string, format: uuid }
+    ReviewId:
+      in: path
+      name: review_id
+      required: true
+      schema: { type: string, format: uuid }
     CommentId:
       in: path
       name: comment_id
@@ -1174,9 +1335,13 @@ components:
         created_at: { type: string, format: date-time }
     TaskStatus: { type: string, enum: [todo, in_progress, review, done] }
     Priority: { type: string, enum: [low, medium, high] }
+    TaskKind:
+      type: string
+      enum: [content, flyer, document, other]
+      description: Konten, Flyer, Dokumen, atau Lainnya.
     TaskAction:
       type: string
-      enum: [edit, comment, start, return_to_todo, complete, archive, restore]
+      enum: [edit, comment, start, return_to_todo, complete, archive, restore, request_review, approve, request_changes, cancel_review, reopen]
     OverrideReason:
       type: string
       maxLength: 5000
@@ -1189,6 +1354,7 @@ components:
         - title
         - status
         - priority
+        - kind
         - creator
         - assignee
         - reviewer
@@ -1213,10 +1379,11 @@ components:
         title: { type: string }
         status: { $ref: '#/components/schemas/TaskStatus' }
         priority: { $ref: '#/components/schemas/Priority' }
+        kind: { $ref: '#/components/schemas/TaskKind' }
         creator: { $ref: '#/components/schemas/UserSummary' }
         assignee: { $ref: '#/components/schemas/UserSummary' }
         reviewer: { type: object, allOf: [{ $ref: '#/components/schemas/UserSummary' }], nullable: true }
-        requires_review: { type: boolean }
+        requires_review: { type: boolean, description: Turunan; true untuk Konten atau Flyer yang dipegang Staff. }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true }
         is_overdue: { type: boolean }
@@ -1263,7 +1430,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/TaskSummary'
         - type: object
-          required: [description, checklist_items, links]
+          required: [description, checklist_items, links, reviews]
           properties:
             description: { type: string, description: Teks biasa }
             checklist_items:
@@ -1272,6 +1439,30 @@ components:
             links:
               type: array
               items: { $ref: '#/components/schemas/TaskLink' }
+            reviews:
+              type: array
+              description: Putaran terbaru lebih dulu.
+              items: { $ref: '#/components/schemas/Review' }
+    Review:
+      type: object
+      required:
+        - id
+        - round
+        - status
+        - requested_by
+        - reviewer
+        - note
+        - requested_at
+        - decided_at
+      properties:
+        id: { type: string, format: uuid }
+        round: { type: integer }
+        status: { type: string, enum: [pending, approved, changes_requested, cancelled] }
+        requested_by: { $ref: '#/components/schemas/UserSummary' }
+        reviewer: { $ref: '#/components/schemas/UserSummary' }
+        note: { type: string, nullable: true, description: Catatan revisi atau alasan pembatalan. }
+        requested_at: { type: string, format: date-time }
+        decided_at: { type: string, format: date-time, nullable: true }
     Comment:
       type: object
       required:
@@ -1329,6 +1520,7 @@ components:
         description: { type: string, maxLength: 20000 }
         assignee_id: { type: string, format: uuid }
         priority: { $ref: '#/components/schemas/Priority' }
+        kind: { $ref: '#/components/schemas/TaskKind' }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
     TaskUpdate:
@@ -1342,6 +1534,7 @@ components:
         description: { type: string, maxLength: 20000 }
         assignee_id: { type: string, format: uuid }
         priority: { $ref: '#/components/schemas/Priority' }
+        kind: { $ref: '#/components/schemas/TaskKind' }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
         admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
@@ -1352,6 +1545,24 @@ components:
         - expected_version
       properties:
         expected_version: { $ref: '#/components/schemas/Version' }
+    ReviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+        - reviewer_id
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+        reviewer_id: { type: string, format: uuid }
+    VersionAndNote:
+      type: object
+      additionalProperties: false
+      required:
+        - expected_version
+        - note
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+        note: { type: string, minLength: 1, maxLength: 5000, pattern: '\S' }
     VersionAndReason:
       type: object
       additionalProperties: false
@@ -1518,10 +1729,11 @@ components:
                   counts:
                     type: object
                     description: Overdue dapat tumpang tindih dengan status lain.
-                    required: [todo, in_progress, done, overdue]
+                    required: [todo, in_progress, review, done, overdue]
                     properties:
                       todo: { type: integer }
                       in_progress: { type: integer }
+                      review: { type: integer }
                       done: { type: integer }
                       overdue: { type: integer }
                   activities: { type: array, items: { $ref: '#/components/schemas/Activity' } }

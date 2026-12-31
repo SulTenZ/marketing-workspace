@@ -24,8 +24,8 @@ const overdue = `(t.status <> 'done' AND t.archived_at IS NULL AND
 const dueDay = `COALESCE(t.due_date, (t.due_at AT TIME ZONE 'Asia/Makassar')::date)`
 
 var (
-	summaryColumns = `t.id::text, t.number, t.title, t.status, t.priority, ` + person("c") + `, ` + person("a") + `,
-		CASE WHEN r.id IS NOT NULL THEN ` + person("r") + ` END, t.requires_review, t.due_date::text, t.due_at, ` + overdue + `,
+	summaryColumns = `t.id::text, t.number, t.title, t.status, t.priority, t.kind, ` + person("c") + `, ` + person("a") + `,
+		CASE WHEN r.id IS NOT NULL THEN ` + person("r") + ` END, t.due_date::text, t.due_at, ` + overdue + `,
 		(SELECT jsonb_build_object('done', count(*) FILTER (WHERE is_checked), 'total', count(*)) FROM task_checklist_items WHERE task_id = t.id),
 		t.completed_at, CASE WHEN f.id IS NOT NULL THEN ` + person("f") + ` END, t.completion_method, t.archived_at,
 		t.version, t.content_revision, t.created_at, t.updated_at`
@@ -42,13 +42,25 @@ func readTask(ctx context.Context, q querier, actor viewer, id string) (Task, er
 		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'is_checked', is_checked) ORDER BY position), '[]')
 			FROM task_checklist_items WHERE task_id = t.id),
 		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', id, 'label', label, 'url', url) ORDER BY created_at, id), '[]')
-			FROM task_links WHERE task_id = t.id)`+fromTasks+`WHERE t.id = $1`, id)
+			FROM task_links WHERE task_id = t.id),
+		(SELECT COALESCE(jsonb_agg(jsonb_build_object('id', w.id, 'round', w.round, 'status', w.status, 'note', w.note,
+				'requested_by', `+person("q")+`, 'reviewer', `+person("v")+`,
+				'requested_at', w.requested_at, 'decided_at', w.decided_at) ORDER BY w.round DESC), '[]')
+			FROM task_reviews w JOIN users q ON q.id = w.requested_by JOIN users v ON v.id = w.reviewer_id
+			WHERE w.task_id = t.id)`+fromTasks+`WHERE t.id = $1`, id)
 	task, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Task])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return task, httpx.NotFound
 	}
 	if err != nil {
 		return task, err
+	}
+	for i := range task.Reviews {
+		review := &task.Reviews[i]
+		review.RequestedAt = review.RequestedAt.UTC()
+		if review.DecidedAt != nil {
+			*review.DecidedAt = review.DecidedAt.UTC()
+		}
 	}
 	finish(&task.Summary, actor)
 	return task, nil
@@ -69,8 +81,8 @@ func readChanged(ctx context.Context, tx pgx.Tx, actor viewer, change entry) (Ta
 }
 
 type filter struct {
-	assignee, status, priority, dueFrom, dueTo, search *string
-	overdue, archived                                  bool
+	assignee, reviewer, status, priority, kind, dueFrom, dueTo, search *string
+	overdue, archived                                                  bool
 }
 
 func (s *Service) list(ctx context.Context, actor viewer, f filter, page httpx.Page) ([]Summary, error) {
@@ -88,8 +100,10 @@ func (s *Service) list(ctx context.Context, actor viewer, f filter, page httpx.P
 			AND ($7::text IS NULL OR `+dueDay+` <= $7::date)
 			AND ($8::text IS NULL OR t.title ILIKE $8 OR t.description ILIKE $8)
 			AND ($9::timestamptz IS NULL OR (t.created_at, t.id) < ($9, $10::uuid))
+			AND ($12::text IS NULL OR t.kind = $12)
+			AND ($13::uuid IS NULL OR (t.reviewer_id = $13 AND t.status = 'review'))
 		ORDER BY t.created_at DESC, t.id DESC LIMIT $11`,
-		f.archived, f.assignee, f.status, f.priority, f.overdue, f.dueFrom, f.dueTo, f.search, page.At, page.ID, page.Limit+1)
+		f.archived, f.assignee, f.status, f.priority, f.overdue, f.dueFrom, f.dueTo, f.search, page.At, page.ID, page.Limit+1, f.kind, f.reviewer)
 	tasks, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Summary])
 	for i := range tasks {
 		finish(&tasks[i], actor)
@@ -148,6 +162,7 @@ func (s *Service) history(ctx context.Context, taskID string, page httpx.Page) (
 type Counts struct {
 	Todo       int `json:"todo"`
 	InProgress int `json:"in_progress"`
+	Review     int `json:"review"`
 	Done       int `json:"done"`
 	Overdue    int `json:"overdue"`
 }
@@ -160,7 +175,7 @@ type Dashboard struct {
 func (s *Service) dashboard(ctx context.Context, assignee *string) (Dashboard, error) {
 	rows, _ := s.pool.Query(ctx, `
 		SELECT count(*) FILTER (WHERE t.status = 'todo'), count(*) FILTER (WHERE t.status = 'in_progress'),
-			count(*) FILTER (WHERE t.status = 'done'), count(*) FILTER (WHERE `+overdue+`)
+			count(*) FILTER (WHERE t.status = 'review'), count(*) FILTER (WHERE t.status = 'done'), count(*) FILTER (WHERE `+overdue+`)
 		FROM tasks t WHERE t.archived_at IS NULL AND ($1::uuid IS NULL OR t.assignee_id = $1)`, assignee)
 	counts, err := pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Counts])
 	if err != nil {

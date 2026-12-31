@@ -9,8 +9,11 @@ export type Task = Schemas['Task'];
 export type TaskSummary = Schemas['TaskSummary'];
 export type Status = Schemas['TaskStatus'];
 export type Person = Schemas['UserSummary'];
-/** Aksi yang mengubah status atau arsip; edit dan komentar memiliki form sendiri. */
-export type Transition = Exclude<Schemas['TaskAction'], 'edit' | 'comment'>;
+/** Aksi tanpa isian selain alasan; edit, komentar, dan keputusan review memiliki form sendiri. */
+export type Transition = Exclude<
+	Schemas['TaskAction'],
+	'edit' | 'comment' | 'request_review' | 'approve' | 'request_changes' | 'cancel_review'
+>;
 
 export const statusLabel: Record<Status, string> = {
 	todo: 'Belum Dimulai',
@@ -24,14 +27,16 @@ export const transitionLabel: Record<Transition, string> = {
 	complete: 'Tandai Selesai',
 	return_to_todo: 'Kembalikan ke Belum Dimulai',
 	archive: 'Arsipkan',
-	restore: 'Pulihkan'
+	restore: 'Pulihkan',
+	reopen: 'Buka Kembali'
 };
 const done: Record<Transition, string> = {
 	start: 'Tugas dimulai.',
 	complete: 'Tugas selesai.',
 	return_to_todo: 'Tugas dikembalikan.',
 	archive: 'Tugas diarsipkan.',
-	restore: 'Tugas dipulihkan.'
+	restore: 'Tugas dipulihkan.',
+	reopen: 'Tugas dibuka kembali.'
 };
 
 export async function activePeople(session: Session): Promise<Person[]> {

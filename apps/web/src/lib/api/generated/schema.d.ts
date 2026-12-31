@@ -366,6 +366,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buka kembali tugas selesai
+         * @description Data penyelesaian dikosongkan; riwayatnya tetap ada. Alasan juga menjadi alasan override.
+         */
+        post: operations["reopenTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/request-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Minta review
+         * @description Hanya PIC. Reviewer harus orang lain yang aktif, dan Supervisor bila requires_review.
+         */
+        post: operations["requestReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/reviews/{review_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setujui
+         * @description Hanya reviewer putaran ini. Tugas menjadi selesai dengan metode review-approved.
+         */
+        post: operations["approveReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/reviews/{review_id}/request-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Minta revisi
+         * @description Hanya reviewer putaran ini. Tugas kembali dikerjakan.
+         */
+        post: operations["requestChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/reviews/{review_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Batalkan review
+         * @description Pembuat, PIC, atau Supervisor. Alasan juga menjadi alasan override.
+         */
+        post: operations["cancelReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tasks/{id}/activity": {
         parameters: {
             query?: never;
@@ -652,8 +752,13 @@ export interface components {
         TaskStatus: "todo" | "in_progress" | "review" | "done";
         /** @enum {string} */
         Priority: "low" | "medium" | "high";
+        /**
+         * @description Konten, Flyer, Dokumen, atau Lainnya.
+         * @enum {string}
+         */
+        TaskKind: "content" | "flyer" | "document" | "other";
         /** @enum {string} */
-        TaskAction: "edit" | "comment" | "start" | "return_to_todo" | "complete" | "archive" | "restore";
+        TaskAction: "edit" | "comment" | "start" | "return_to_todo" | "complete" | "archive" | "restore" | "request_review" | "approve" | "request_changes" | "cancel_review" | "reopen";
         /** @description Wajib bagi Supervisor di luar pembuat dan PIC; diabaikan untuk pengguna lain. */
         OverrideReason: string;
         TaskSummary: {
@@ -667,9 +772,11 @@ export interface components {
             title: string;
             status: components["schemas"]["TaskStatus"];
             priority: components["schemas"]["Priority"];
+            kind: components["schemas"]["TaskKind"];
             creator: components["schemas"]["UserSummary"];
             assignee: components["schemas"]["UserSummary"];
             reviewer: components["schemas"]["UserSummary"] | null;
+            /** @description Turunan; true untuk Konten atau Flyer yang dipegang Staff. */
             requires_review: boolean;
             /** Format: date */
             due_date: string | null;
@@ -715,6 +822,23 @@ export interface components {
             description: string;
             checklist_items: components["schemas"]["ChecklistItem"][];
             links: components["schemas"]["TaskLink"][];
+            /** @description Putaran terbaru lebih dulu. */
+            reviews: components["schemas"]["Review"][];
+        };
+        Review: {
+            /** Format: uuid */
+            id: string;
+            round: number;
+            /** @enum {string} */
+            status: "pending" | "approved" | "changes_requested" | "cancelled";
+            requested_by: components["schemas"]["UserSummary"];
+            reviewer: components["schemas"]["UserSummary"];
+            /** @description Catatan revisi atau alasan pembatalan. */
+            note: string | null;
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            decided_at: string | null;
         };
         Comment: {
             /** Format: uuid */
@@ -761,6 +885,7 @@ export interface components {
             /** Format: uuid */
             assignee_id?: string;
             priority?: components["schemas"]["Priority"];
+            kind?: components["schemas"]["TaskKind"];
             /** Format: date */
             due_date?: string | null;
             /**
@@ -776,6 +901,7 @@ export interface components {
             /** Format: uuid */
             assignee_id?: string;
             priority?: components["schemas"]["Priority"];
+            kind?: components["schemas"]["TaskKind"];
             /** Format: date */
             due_date?: string | null;
             /**
@@ -787,6 +913,15 @@ export interface components {
         };
         VersionOnly: {
             expected_version: components["schemas"]["Version"];
+        };
+        ReviewRequest: {
+            expected_version: components["schemas"]["Version"];
+            /** Format: uuid */
+            reviewer_id: string;
+        };
+        VersionAndNote: {
+            expected_version: components["schemas"]["Version"];
+            note: string;
         };
         VersionAndReason: {
             expected_version: components["schemas"]["Version"];
@@ -931,6 +1066,7 @@ export interface components {
                         counts: {
                             todo: number;
                             in_progress: number;
+                            review: number;
                             done: number;
                             overdue: number;
                         };
@@ -1080,6 +1216,7 @@ export interface components {
         UserId: string;
         TaskId: string;
         ItemId: string;
+        ReviewId: string;
         CommentId: string;
         LinkId: string;
         /** @description Versi tugas saat ini dalam tanda kutip. */
@@ -1575,6 +1712,9 @@ export interface operations {
                 status?: components["schemas"]["TaskStatus"];
                 priority?: components["schemas"]["Priority"];
                 assignee_id?: string;
+                kind?: components["schemas"]["TaskKind"];
+                /** @description true hanya menampilkan tugas yang menunggu review pengguna ini; scope diabaikan. */
+                reviewing?: boolean;
                 overdue?: boolean;
                 /** @description true hanya menampilkan arsip. */
                 archived?: boolean;
@@ -1805,6 +1945,159 @@ export interface operations {
             };
             path: {
                 id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    reopenTask: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    requestReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    approveReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionOnly"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    requestChanges: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                review_id: components["parameters"]["ReviewId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndNote"];
+            };
+        };
+        responses: {
+            200: components["responses"]["TaskResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    cancelReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["TaskId"];
+                review_id: components["parameters"]["ReviewId"];
             };
             cookie?: never;
         };

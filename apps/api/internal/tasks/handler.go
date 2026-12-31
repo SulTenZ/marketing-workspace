@@ -29,6 +29,11 @@ func (s *Service) Mount(r chi.Router, base string) {
 	r.Post(task+"/complete", s.transition(Complete))
 	r.Post(task+"/archive", s.transition(Archive))
 	r.Post(task+"/restore", s.transition(Restore))
+	r.Post(task+"/reopen", s.transition(Reopen))
+	r.Post(task+"/request-review", s.handleRequestReview)
+	r.Post(task+"/reviews/{review_id}/approve", s.decide(Approve))
+	r.Post(task+"/reviews/{review_id}/request-changes", s.decide(RequestChanges))
+	r.Post(task+"/reviews/{review_id}/cancel", s.decide(CancelReview))
 	r.Get(task+"/activity", s.handleHistory)
 	r.Get(task+"/comments", s.handleComments)
 	r.Post(task+"/comments", s.handleAddComment)
@@ -87,12 +92,16 @@ func parseFilter(query url.Values, me string) (f filter, ok bool) {
 	flag := func(name string) bool { v := optional(name, oneOf("true", "false")); return v != nil && *v == "true" }
 
 	f.assignee = optional("assignee_id", command.ValidUUID)
-	// Default tim adalah "Tugas Saya" (PRD 6.1); filter PIC eksplisit menggantikannya.
-	if scope := optional("scope", oneOf("mine", "team")); f.assignee == nil && (scope == nil || *scope == "mine") {
+	if flag("reviewing") {
+		f.reviewer = &me
+	}
+	// Default tim adalah "Tugas Saya" (PRD 6.1); filter PIC atau reviewer menggantikannya.
+	if scope := optional("scope", oneOf("mine", "team")); f.assignee == nil && f.reviewer == nil && (scope == nil || *scope == "mine") {
 		f.assignee = &me
 	}
 	f.status = optional("status", oneOf("todo", "in_progress", "review", "done"))
 	f.priority = optional("priority", oneOf("low", "medium", "high"))
+	f.kind = optional("kind", oneOf("content", "flyer", "document", "other"))
 	f.dueFrom, f.dueTo = optional("due_from", date), optional("due_to", date)
 	f.overdue, f.archived = flag("overdue"), flag("archived")
 	f.search = optional("q", func(v string) bool {
@@ -151,6 +160,46 @@ func (s *Service) transition(action Action) http.HandlerFunc {
 			return
 		}
 		task, err := s.Transition(r.Context(), cmd, id, action, input.ExpectedVersion, input.Reason)
+		command.Respond(w, r, http.StatusOK, task, err)
+	}
+}
+
+func (s *Service) handleRequestReview(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		ExpectedVersion int64  `json:"expected_version"`
+		ReviewerID      string `json:"reviewer_id"`
+	}
+	id, cmd, ok := target(w, r, &input)
+	if !ok {
+		return
+	}
+	task, err := s.RequestReview(r.Context(), cmd, id, input.ReviewerID, input.ExpectedVersion)
+	command.Respond(w, r, http.StatusOK, task, err)
+}
+
+func (s *Service) decide(action Action) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var input struct {
+			ExpectedVersion int64  `json:"expected_version"`
+			Note            string `json:"note"`
+			Reason          string `json:"reason"`
+		}
+		id, cmd, ok := target(w, r, &input)
+		if !ok {
+			return
+		}
+		reviewID, ok := command.PathID(w, r, "review_id")
+		if !ok {
+			return
+		}
+		note := ""
+		switch action {
+		case RequestChanges:
+			note = input.Note
+		case CancelReview:
+			note = input.Reason
+		}
+		task, err := s.Decide(r.Context(), cmd, id, reviewID, action, input.ExpectedVersion, note)
 		command.Respond(w, r, http.StatusOK, task, err)
 	}
 }

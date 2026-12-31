@@ -1,5 +1,5 @@
 // Package tasks menjalankan aturan pekerjaan tim: CRUD, izin, checklist, komentar, link,
-// dan state machine penyelesaian langsung.
+// dan state machine penyelesaian serta review.
 package tasks
 
 import (
@@ -41,10 +41,10 @@ type Summary struct {
 	Title            string     `json:"title"`
 	Status           string     `json:"status"`
 	Priority         string     `json:"priority"`
+	Kind             string     `json:"kind"`
 	Creator          Person     `json:"creator"`
 	Assignee         Person     `json:"assignee"`
 	Reviewer         *Person    `json:"reviewer"`
-	RequiresReview   bool       `json:"requires_review"`
 	DueDate          *string    `json:"due_date"`
 	DueAt            *time.Time `json:"due_at"`
 	IsOverdue        bool       `json:"is_overdue"`
@@ -58,6 +58,8 @@ type Summary struct {
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 
+	// RequiresReview dihitung dari tipe tugas dan role PIC saat ini.
+	RequiresReview bool     `json:"requires_review" db:"-"`
 	AllowedActions []Action `json:"allowed_actions" db:"-"`
 	// NeedsOverrideReason: pembaca adalah Supervisor di luar pembuat dan PIC.
 	NeedsOverrideReason bool `json:"needs_override_reason" db:"-"`
@@ -65,9 +67,21 @@ type Summary struct {
 
 type Task struct {
 	Summary
-	Description string `json:"description"`
-	Items       []Item `json:"checklist_items"`
-	Links       []Link `json:"links"`
+	Description string   `json:"description"`
+	Items       []Item   `json:"checklist_items"`
+	Links       []Link   `json:"links"`
+	Reviews     []Review `json:"reviews"` // putaran terbaru lebih dulu
+}
+
+type Review struct {
+	ID          string     `json:"id"`
+	Round       int        `json:"round"`
+	Status      string     `json:"status"`
+	RequestedBy Person     `json:"requested_by"`
+	Reviewer    Person     `json:"reviewer"`
+	Note        *string    `json:"note"`
+	RequestedAt time.Time  `json:"requested_at"`
+	DecidedAt   *time.Time `json:"decided_at"`
 }
 
 type Item struct {
@@ -97,6 +111,7 @@ type CreateInput struct {
 	Description string  `json:"description"`
 	AssigneeID  *string `json:"assignee_id"`
 	Priority    *string `json:"priority"`
+	Kind        *string `json:"kind"`
 	DueDate     *string `json:"due_date"`
 	DueAt       *string `json:"due_at"`
 }
@@ -108,19 +123,20 @@ type UpdateInput struct {
 	Description     command.Optional[string] `json:"description"`
 	AssigneeID      command.Optional[string] `json:"assignee_id"`
 	Priority        command.Optional[string] `json:"priority"`
+	Kind            command.Optional[string] `json:"kind"`
 	DueDate         command.Optional[string] `json:"due_date"`
 	DueAt           command.Optional[string] `json:"due_at"`
 }
 
 // content adalah field task yang dapat diubah pengguna.
 type content struct {
-	Title, Description, AssigneeID, Priority string
-	DueDate                                  *string
-	DueAt                                    *time.Time
+	Title, Description, AssigneeID, Priority, Kind string
+	DueDate                                        *string
+	DueAt                                          *time.Time
 }
 
 func (t *Task) content() content {
-	return content{t.Title, t.Description, t.Assignee.ID, t.Priority, t.DueDate, t.DueAt}
+	return content{t.Title, t.Description, t.Assignee.ID, t.Priority, t.Kind, t.DueDate, t.DueAt}
 }
 
 func (c content) check(fields map[string]string) {
@@ -131,6 +147,11 @@ func (c content) check(fields map[string]string) {
 	}
 	if c.Priority != "low" && c.Priority != "medium" && c.Priority != "high" {
 		fields["priority"] = "Pilih prioritas Rendah, Sedang, atau Tinggi."
+	}
+	switch c.Kind {
+	case "content", "flyer", "document", "other":
+	default:
+		fields["kind"] = "Pilih tipe Konten, Flyer, Dokumen, atau Lainnya."
 	}
 	if c.DueDate != nil {
 		// Tahun dibatasi agar tanggal selalu dapat disimpan dan ditampilkan ulang.
@@ -145,7 +166,7 @@ func (c content) check(fields map[string]string) {
 
 func (c content) data() map[string]any {
 	out := map[string]any{
-		"title": c.Title, "description": c.Description, "assignee_id": c.AssigneeID, "priority": c.Priority,
+		"title": c.Title, "description": c.Description, "assignee_id": c.AssigneeID, "priority": c.Priority, "kind": c.Kind,
 		"due_date": nil, "due_at": nil,
 	}
 	if c.DueDate != nil {

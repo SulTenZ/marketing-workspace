@@ -149,7 +149,7 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 				return entry{}, httpx.LastSupervisor
 			}
 		}
-		// Guard review pending (M3) dan PIC event (M4) ditambahkan bersama domainnya.
+		// Guard PIC event ditambahkan bersama domainnya (M4).
 		if before.IsActive && !after.IsActive {
 			if err := rejectOpenTasks(ctx, tx, id); err != nil {
 				return entry{}, err
@@ -335,7 +335,7 @@ func lockAccount(ctx context.Context, tx pgx.Tx, id string, version int64) (Acco
 	return account, err
 }
 
-// rejectOpenTasks berjalan setelah lock FOR UPDATE akun. Assignment mengunci akun yang sama
+// rejectOpenTasks mencakup tugas sebagai PIC dan review yang menunggu. Ia berjalan setelah lock FOR UPDATE akun. Assignment mengunci akun yang sama
 // FOR SHARE, sehingga tugas baru pasti sudah commit atau akan melihat akun nonaktif.
 func rejectOpenTasks(ctx context.Context, tx pgx.Tx, id string) error {
 	var count int
@@ -343,14 +343,14 @@ func rejectOpenTasks(ctx context.Context, tx pgx.Tx, id string) error {
 	if err := tx.QueryRow(ctx, `
 		SELECT count(*), string_agg('TASK-' || number, ', ' ORDER BY number) FILTER (WHERE rank <= 5)
 		FROM (SELECT number, row_number() OVER (ORDER BY number) AS rank FROM tasks
-			WHERE assignee_id = $1 AND status <> 'done' AND archived_at IS NULL) open`, id).Scan(&count, &sample); err != nil {
+			WHERE archived_at IS NULL AND (assignee_id = $1 AND status <> 'done' OR reviewer_id = $1 AND status = 'review')) open`, id).Scan(&count, &sample); err != nil {
 		return err
 	}
 	if count == 0 {
 		return nil
 	}
 	return &httpx.Problem{Code: httpx.ActiveResponsibilities, Fields: map[string]string{
-		"is_active": fmt.Sprintf("Masih menjadi penanggung jawab %d tugas terbuka, antara lain %s. Pindahkan tugasnya dahulu.", count, *sample),
+		"is_active": fmt.Sprintf("Masih memegang %d tugas terbuka atau review, antara lain %s. Pindahkan atau selesaikan dahulu.", count, *sample),
 	}}
 }
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -40,11 +41,11 @@ func TestMigrateEmptyDatabaseAndRerun(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	tables := testutil.Scalar(t, conn, `SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'`)
-	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_links,tasks,users,workspace_settings" {
+	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_links,task_reviews,tasks,users,workspace_settings" {
 		t.Fatal(tables)
 	}
-	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('event_id', 'review_id', 'reminder_id')`) != "0" {
-		t.Fatal("referensi event/review/reminder baru boleh ada mulai M3")
+	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('event_id', 'reminder_id')`) != "0" {
+		t.Fatal("referensi event/reminder baru boleh ada mulai M4")
 	}
 	testutil.Exec(t, conn, `UPDATE workspace_settings SET default_reminder_time = '10:30'`)
 	if out, err = up(t.Context(), target, migrations); err != nil || !strings.Contains(out, "Selesai: 0 migration") {
@@ -209,6 +210,63 @@ func TestUpgradeFromFoundation(t *testing.T) {
 	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES (gen_random_uuid(), 'Uji', $1, $1)`, userA)
 }
 
+// Data M2 yang sudah ada tetap utuh dan menjadi tipe Lainnya.
+func TestUpgradeFromTasks(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	dir := t.TempDir()
+	for _, name := range []string{"00001_foundation.sql", "00002_tasks.sql"} {
+		body, err := os.ReadFile(filepath.Join(migrations, name))
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, name), body, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := up(t.Context(), target, dir); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES ($1, 'Lama', $2, $2)`, opKey, userA)
+	testutil.Exec(t, conn, `INSERT INTO task_comments (id, task_id, author_id, body) VALUES (gen_random_uuid(), $1, $2, 'Lama')`, opKey, userA)
+	if _, err := up(t.Context(), target, migrations); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.Scalar(t, conn, `SELECT kind || ':' || body FROM tasks JOIN task_comments ON task_id = tasks.id`); got != "other:Lama" {
+		t.Fatal(got)
+	}
+}
+
+// Keputusan review yang sudah final tidak dapat diubah, bahkan oleh pemilik schema.
+func TestReviewRoundsAreFinal(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	if _, err := up(t.Context(), target, migrations); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	testutil.Exec(t, conn, `INSERT INTO users (id, username, display_name, password_hash, role) VALUES ($1, 'b', 'B', 'h', 'staff')`, userB)
+	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES ($1, 'Uji', $2, $2)`, opKey, userA)
+	round := func(n int) string {
+		return fmt.Sprintf(`INSERT INTO task_reviews (id, task_id, round, requested_by, reviewer_id, content_revision) SELECT gen_random_uuid(), '%s', %d, '%s', id, 1 FROM users WHERE username = 'b'`, opKey, n, userA)
+	}
+	testutil.Exec(t, conn, round(1))
+	for name, test := range map[string][2]string{
+		"dua putaran terbuka":   {round(2), "23505"},
+		"revisi tanpa catatan":  {`UPDATE task_reviews SET status = 'changes_requested', decided_at = now(), decided_by = reviewer_id`, "23514"},
+		"keputusan tanpa waktu": {`UPDATE task_reviews SET status = 'approved'`, "23514"},
+	} {
+		if _, err := conn.Exec(test[0]); sqlState(err) != test[1] {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	testutil.Exec(t, conn, `UPDATE task_reviews SET status = 'approved', decided_at = now(), decided_by = reviewer_id`)
+	for _, query := range []string{`UPDATE task_reviews SET status = 'cancelled', note = 'x'`, `DELETE FROM task_reviews`} {
+		if _, err := conn.Exec(query); sqlState(err) != "23514" {
+			t.Errorf("%s: %v", query, err)
+		}
+	}
+}
+
 func TestTaskConstraints(t *testing.T) {
 	target, conn := testutil.NewDatabase(t)
 	if _, err := up(t.Context(), target, migrations); err != nil {
@@ -218,16 +276,16 @@ func TestTaskConstraints(t *testing.T) {
 	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES ($1, 'Uji', $2, $2)`, opKey, userA)
 	insert := `INSERT INTO tasks (id, title, creator_id, assignee_id, status, completed_at, completed_by, completion_method) VALUES (gen_random_uuid(), 'Uji', '` + userA + `', '` + userA + `', `
 	for name, query := range map[string]string{
-		"done tanpa metadata":         `UPDATE tasks SET status = 'done'`,
-		"done sebagian":               insert + `'done', now(), NULL, 'direct')`,
-		"metadata pada todo":          insert + `'todo', now(), '` + userA + `', 'direct')`,
-		"status liar":                 `UPDATE tasks SET status = 'overdue'`,
-		"dua tenggat":                 `UPDATE tasks SET due_date = '2026-01-01', due_at = now()`,
-		"judul kosong":                `UPDATE tasks SET title = ' '`,
-		"reviewer sama dengan PIC":    `UPDATE tasks SET reviewer_id = assignee_id`,
-		"review wajib tanpa reviewer": `UPDATE tasks SET requires_review = true`,
-		"arsip tanpa pelaku":          `UPDATE tasks SET archived_at = now()`,
-		"link berbahaya":              `INSERT INTO task_links (id, task_id, label, url, added_by) VALUES (gen_random_uuid(), '` + opKey + `', 'x', 'javascript:alert(1)', '` + userA + `')`,
+		"done tanpa metadata":      `UPDATE tasks SET status = 'done'`,
+		"done sebagian":            insert + `'done', now(), NULL, 'direct')`,
+		"metadata pada todo":       insert + `'todo', now(), '` + userA + `', 'direct')`,
+		"status liar":              `UPDATE tasks SET status = 'overdue'`,
+		"dua tenggat":              `UPDATE tasks SET due_date = '2026-01-01', due_at = now()`,
+		"judul kosong":             `UPDATE tasks SET title = ' '`,
+		"reviewer sama dengan PIC": `UPDATE tasks SET reviewer_id = assignee_id`,
+		"tipe liar":                `UPDATE tasks SET kind = 'reels'`,
+		"arsip tanpa pelaku":       `UPDATE tasks SET archived_at = now()`,
+		"link berbahaya":           `INSERT INTO task_links (id, task_id, label, url, added_by) VALUES (gen_random_uuid(), '` + opKey + `', 'x', 'javascript:alert(1)', '` + userA + `')`,
 	} {
 		if _, err := conn.Exec(query); sqlState(err) != "23514" {
 			t.Errorf("%s: got %v, want 23514", name, err)

@@ -43,6 +43,8 @@ const (
 	TaskArchived           ErrorCode = "TASK_ARCHIVED"
 	ChecklistIncomplete    ErrorCode = "CHECKLIST_INCOMPLETE"
 	AssigneeInactive       ErrorCode = "ASSIGNEE_INACTIVE"
+	ReviewRequired         ErrorCode = "REVIEW_REQUIRED"
+	SelfApprovalForbidden  ErrorCode = "SELF_APPROVAL_FORBIDDEN"
 )
 
 // Error membuat kode katalog dapat dikembalikan langsung oleh service.
@@ -123,7 +125,11 @@ func errorInfo(code ErrorCode) (ErrorCode, int, string) {
 	case ChecklistIncomplete:
 		return code, http.StatusConflict, "Selesaikan semua item checklist terlebih dahulu."
 	case AssigneeInactive:
-		return code, http.StatusConflict, "Akun penanggung jawab tugas ini sudah nonaktif. Aktifkan akunnya sebelum memulihkan tugas."
+		return code, http.StatusConflict, "Akun penanggung jawab tugas ini sudah nonaktif. Aktifkan akunnya sebelum melanjutkan tugas."
+	case ReviewRequired:
+		return code, http.StatusConflict, "Konten dan flyer dari Staff harus disetujui Supervisor."
+	case SelfApprovalForbidden:
+		return code, http.StatusForbidden, "Anda tidak dapat menyetujui pekerjaan sendiri."
 	case RateLimited:
 		return code, http.StatusTooManyRequests, "Terlalu banyak percobaan. Coba lagi nanti."
 	case RequestTimeout:

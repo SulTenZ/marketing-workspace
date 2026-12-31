@@ -26,6 +26,15 @@ type taskReply struct {
 		IsChecked bool `json:"is_checked"`
 	} `json:"checklist_items"`
 	Links []struct{ ID, URL string }
+
+	Kind           string
+	RequiresReview bool                 `json:"requires_review"`
+	Reviewer       *struct{ ID string } `json:"reviewer"`
+	Reviews        []struct {
+		ID, Status string
+		Round      int
+		Note       *string
+	}
 }
 
 func (r reply) task(t *testing.T) (out taskReply) {
@@ -401,7 +410,7 @@ func TestListFiltersOverdueAndDashboard(t *testing.T) {
 		alvin.do("GET", "/tasks?"+query, "").want(t, 400, "INVALID_QUERY")
 	}
 	for scope, want := range map[string]string{
-		"mine": `"counts":{"todo":2,"in_progress":0,"done":0,"overdue":1}`, "team": `"counts":{"todo":3,"in_progress":0,"done":0,"overdue":2}`,
+		"mine": `"counts":{"todo":2,"in_progress":0,"review":0,"done":0,"overdue":1}`, "team": `"counts":{"todo":3,"in_progress":0,"review":0,"done":0,"overdue":2}`,
 	} {
 		if out := alvin.do("GET", "/dashboard?scope="+scope, "").want(t, 200, ""); !strings.Contains(out.body, want) || strings.Count(out.body, "task.create") != 3 {
 			t.Error(out.body)

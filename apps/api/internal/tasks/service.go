@@ -47,7 +47,7 @@ type guard struct {
 func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateInput) (Task, error) {
 	fields := map[string]string{}
 	next := content{
-		Title: input.Title, Description: input.Description, AssigneeID: cmd.Actor.User.ID, Priority: "medium",
+		Title: input.Title, Description: input.Description, AssigneeID: cmd.Actor.User.ID, Priority: "medium", Kind: "other",
 		DueDate: input.DueDate, DueAt: parseInstant(fields, input.DueAt),
 	}
 	if input.AssigneeID != nil {
@@ -55,6 +55,9 @@ func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateI
 	}
 	if input.Priority != nil {
 		next.Priority = *input.Priority
+	}
+	if input.Kind != nil {
+		next.Kind = *input.Kind
 	}
 	next.check(fields)
 	if err := httpx.Invalid(fields); err != nil {
@@ -66,9 +69,9 @@ func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateI
 		}
 		id := uuid.New().String()
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO tasks (id, title, description, creator_id, assignee_id, priority, due_date, due_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::text::date, $8)`,
-			id, next.Title, next.Description, actor.id, next.AssigneeID, next.Priority, next.DueDate, next.DueAt); err != nil {
+			INSERT INTO tasks (id, title, description, creator_id, assignee_id, priority, due_date, due_at, kind)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::text::date, $8, $9)`,
+			id, next.Title, next.Description, actor.id, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind); err != nil {
 			return entry{}, err
 		}
 		return entry{taskID: id, action: "task.create", after: next.data()},
@@ -84,6 +87,7 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 			assign(fields, "description", &next.Description, input.Description)
 			assign(fields, "assignee_id", &next.AssigneeID, input.AssigneeID)
 			assign(fields, "priority", &next.Priority, input.Priority)
+			assign(fields, "kind", &next.Kind, input.Kind)
 			if input.DueDate.Set {
 				next.DueDate = input.DueDate.Value
 			}
@@ -98,10 +102,11 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 			if len(changed) == 0 {
 				return entry{}, nil
 			}
+			// Staff tidak dapat menghindari review wajib dengan mengganti tipe.
+			if published(before.Kind) && !published(next.Kind) && !actor.supervisor {
+				return entry{}, httpx.Forbidden
+			}
 			if before.AssigneeID != next.AssigneeID {
-				if t.Reviewer != nil && t.Reviewer.ID == next.AssigneeID {
-					return entry{}, httpx.Invalid(map[string]string{"assignee_id": "Penanggung jawab tidak boleh sama dengan reviewer."})
-				}
 				if err := lockAssignee(ctx, tx, next.AssigneeID); err != nil {
 					return entry{}, err
 				}
@@ -110,13 +115,14 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 				}
 			}
 			_, err := tx.Exec(ctx, `
-				UPDATE tasks SET title = $2, description = $3, assignee_id = $4, priority = $5, due_date = $6::text::date, due_at = $7
-				WHERE id = $1`, id, next.Title, next.Description, next.AssigneeID, next.Priority, next.DueDate, next.DueAt)
+				UPDATE tasks SET title = $2, description = $3, assignee_id = $4, priority = $5, due_date = $6::text::date, due_at = $7,
+					kind = $8, reviewer_id = NULLIF(reviewer_id, $4) -- reviewer lama yang menjadi PIC tidak lagi mereview
+				WHERE id = $1`, id, next.Title, next.Description, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind)
 			return entry{action: "task.update", before: old, after: changed}, err
 		})
 }
 
-// Transition menjalankan start, return_to_todo, complete, archive, dan restore.
+// Transition menjalankan start, return_to_todo, complete, archive, restore, dan reopen.
 func (s *Service) Transition(ctx context.Context, cmd command.Command, id string, action Action, version int64, reason string) (Task, error) {
 	fields := map[string]string{}
 	if action != Start && action != Complete {
@@ -147,20 +153,32 @@ func (s *Service) Transition(ctx context.Context, cmd command.Command, id string
 			case Restore:
 				// Tugas terbuka yang kembali aktif adalah tanggung jawab baru bagi PIC-nya.
 				if t.Status != "done" {
-					if err := lockAssignee(ctx, tx, t.Assignee.ID); err != nil {
-						var problem *httpx.Problem
-						if errors.As(err, &problem) {
-							return entry{}, httpx.AssigneeInactive
-						}
+					if err := resumeAssignee(ctx, tx, t); err != nil {
 						return entry{}, err
 					}
 				}
 				query = `UPDATE tasks SET archived_at = NULL, archived_by = NULL WHERE id = $1`
 				change.before, change.after = map[string]any{"archived": true}, map[string]any{"archived": false}
+			case Reopen:
+				if err := resumeAssignee(ctx, tx, t); err != nil {
+					return entry{}, err
+				}
+				query = `UPDATE tasks SET status = 'in_progress', completed_at = NULL, completed_by = NULL, completion_method = NULL WHERE id = $1`
+				change.after = map[string]any{"status": "in_progress"}
 			}
 			_, err := tx.Exec(ctx, query, args...)
 			return change, err
 		})
+}
+
+// resumeAssignee menolak tugas terbuka kembali menjadi milik akun nonaktif.
+func resumeAssignee(ctx context.Context, tx pgx.Tx, t *Task) error {
+	err := lockAssignee(ctx, tx, t.Assignee.ID)
+	var problem *httpx.Problem
+	if errors.As(err, &problem) {
+		return httpx.AssigneeInactive
+	}
+	return err
 }
 
 func openItems(t *Task) map[string]string {
@@ -321,7 +339,7 @@ func onTask(ctx context.Context, id string, g guard, apply func(pgx.Tx, viewer, 
 			return entry{}, err
 		}
 		state := actor.permits(&task.Summary, g.action)
-		if errors.Is(state, httpx.Forbidden) {
+		if errors.Is(state, httpx.Forbidden) || errors.Is(state, httpx.SelfApprovalForbidden) {
 			return entry{}, state
 		}
 		if g.version != 0 && g.version != task.Version {
@@ -330,7 +348,8 @@ func onTask(ctx context.Context, id string, g guard, apply func(pgx.Tx, viewer, 
 		if state != nil {
 			return entry{}, state
 		}
-		override := g.version != 0 && actor.overrides(&task.Summary)
+		// Reviewer memutuskan karena ditunjuk, bukan karena jabatannya.
+		override := g.version != 0 && g.action != Approve && g.action != RequestChanges && actor.overrides(&task.Summary)
 		if override {
 			fields := map[string]string{}
 			checkText(fields, "admin_override_reason", g.override, 1, maxText)
