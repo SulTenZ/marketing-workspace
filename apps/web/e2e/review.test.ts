@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { create, open } from './session';
+import { attachVideo, create, open } from './session';
 
 const run = `r${Date.now().toString(36)}`;
 const content = (dialog: ReturnType<Page['getByRole']>) =>
@@ -26,6 +26,7 @@ test('konten Staff melewati revisi lalu disetujui Supervisor', async ({ browser 
 		await expect(dialog).toHaveCount(0);
 		await expect(staff.getByText('Menunggu Review').first()).toBeVisible();
 	};
+	await attachVideo(staff);
 	await send();
 	await expect(button(staff, 'Setujui')).toHaveCount(0);
 	await expect(button(staff, 'Ubah')).toHaveCount(0);
@@ -83,6 +84,11 @@ test('papan memindahkan tugas lewat review', async ({ browser }) => {
 	await expect(column(staff, 'Dikerjakan').getByText(title)).toBeVisible();
 	await card(staff).dragTo(column(staff, 'Selesai'));
 	await expect(staff.getByText('harus disetujui Supervisor')).toBeVisible();
+	const detail = await staff.context().newPage();
+	await detail.goto((await card(staff).getByRole('link').first().getAttribute('href'))!);
+	await attachVideo(detail);
+	await detail.close();
+	await staff.reload();
 	const send = async () => {
 		await card(staff).dragTo(column(staff, 'Menunggu Review'));
 		await staff.getByRole('dialog').getByRole('button', { name: 'Minta Review' }).click();

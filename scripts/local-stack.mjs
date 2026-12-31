@@ -8,13 +8,15 @@ import { withPostgres } from './postgres.mjs';
 // Menjalankan web + API + PostgreSQL sekali pakai dengan akun contoh. Semua data hilang
 // saat berhenti. --e2e memakai build production dan menjalankan Playwright.
 const e2e = process.argv.includes('--e2e');
-const [webPort, apiPort] = e2e ? [15173, 18080] : [5173, 8080];
+const [webPort, apiPort, drivePort] = e2e ? [15173, 18080, 19000] : [5173, 8080, 9000];
 const origin = `http://127.0.0.1:${webPort}`;
 const apiOrigin = `http://127.0.0.1:${apiPort}`;
+const driveOrigin = `http://127.0.0.1:${drivePort}`;
 const password = 'contoh frasa sandi';
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url));
 const api = fileURLToPath(new URL('../apps/api/', import.meta.url));
 const binary = fileURLToPath(new URL('../.cache/local-api', import.meta.url));
+const driveBinary = fileURLToPath(new URL('../.cache/local-drive', import.meta.url));
 
 const children = [];
 function start(command, args, cwd, env) {
@@ -65,17 +67,22 @@ const status = await withPostgres(async ({ url, sql }) => {
         (gen_random_uuid(), 'supervisor', 'Supervisor Contoh', '${hash()}', 'supervisor', false),
         (gen_random_uuid(), 'staff', 'Staff Contoh', '${hash()}', 'staff', false);`);
     must('go', ['build', '-o', binary, './cmd/server'], api);
+    must('go', ['build', '-o', driveBinary, './cmd/fakedrive'], api);
+    start(driveBinary, ['-addr', `127.0.0.1:${drivePort}`], api);
     const secret = () => randomBytes(32).toString('hex');
     const PROXY_SECRET = secret();
     start(binary, [], api, {
       APP_ENV: 'development', APP_ORIGIN: origin, HTTP_ADDR: `127.0.0.1:${apiPort}`,
       DATABASE_URL: url('app_local', login), CSRF_SECRET: secret(), RATE_LIMIT_SECRET: secret(),
       IDEMPOTENCY_SECRET: secret(), PROXY_SECRET, PUSH_ENABLED: 'false', CRON_ENABLED: 'false',
+      // Nilai tetap milik Drive tiruan (drivetest), bukan rahasia.
+      DRIVE_CLIENT_ID: 'klien', DRIVE_CLIENT_SECRET: 'rahasia-klien', DRIVE_REFRESH_TOKEN: 'rahasia-refresh',
+      DRIVE_FOLDER_ID: 'folder', DRIVE_BASE_URL: driveOrigin,
     });
-    if (e2e) must('pnpm', ['build'], web);
+    if (e2e) must('pnpm', ['build'], web, { UPLOAD_ORIGIN: driveOrigin });
     // exec langsung agar sinyal berhenti sampai ke Vite, bukan ke pnpm.
     start(process.execPath, ['node_modules/vite/bin/vite.js', ...(e2e ? ['preview'] : []),
-      '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], web, { API_ORIGIN: apiOrigin, PROXY_SECRET });
+      '--host', '127.0.0.1', '--port', String(webPort), '--strictPort'], web, { API_ORIGIN: apiOrigin, PROXY_SECRET, UPLOAD_ORIGIN: driveOrigin });
     await Promise.all([reachable(origin), reachable(`${apiOrigin}/healthz`)]);
     if (!e2e) {
       console.log(`\nBuka ${origin}\nAkun contoh: supervisor atau staff, password: ${password}\nCtrl-C untuk berhenti.\n`);

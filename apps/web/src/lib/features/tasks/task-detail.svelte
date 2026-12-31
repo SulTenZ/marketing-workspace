@@ -16,7 +16,7 @@
 	import Comments from './comments.svelte';
 	import { deadlineLabel } from './deadline.js';
 	import { TaskEditor } from './editor.svelte.js';
-	import Links from './links.svelte';
+	import Files from './files.svelte';
 	import ReasonDialog from './reason-dialog.svelte';
 	import RequestReviewDialog from './request-review-dialog.svelte';
 	import ReviewPanel from './review-panel.svelte';
@@ -143,10 +143,11 @@
 			<dd class="wrap-anywhere whitespace-pre-wrap">{task.description || 'Tidak ada.'}</dd>
 		</dl>
 
+		<Files {editor} />
 		{#if task.reviews.length}<ReviewPanel reviews={task.reviews} />{/if}
 		{#if task.needs_override_reason && task.allowed_actions.includes('edit')}
 			<TextAreaField
-				label="Alasan mengubah checklist atau link"
+				label="Alasan mengubah checklist atau file"
 				hint="Wajib karena Anda bukan pembuat atau penanggung jawab tugas ini."
 				rows={2}
 				maxlength={500}
@@ -155,7 +156,6 @@
 			/>
 		{/if}
 		<Checklist {editor} />
-		<Links {editor} />
 		<Comments
 			taskId={id}
 			allowed={task.allowed_actions.includes('comment')}

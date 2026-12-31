@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, type Browser, type Page } from '@playwright/test';
 
 const password = process.env.E2E_PASSWORD!;
@@ -27,4 +28,14 @@ export async function create(
 	await fill?.(dialog);
 	await dialog.getByRole('button', { name: 'Buat tugas' }).click();
 	await expect(dialog).toHaveCount(0);
+}
+
+export const video = fileURLToPath(new URL('fixtures/video.mp4', import.meta.url));
+
+/** Mengunggah video kecil pada halaman detail tugas Konten. */
+export async function attachVideo(page: Page) {
+	const files = page.getByRole('region', { name: 'File hasil kerja' });
+	await files.getByLabel('Pilih video').setInputFiles(video);
+	await expect(files.getByText('video.mp4').first()).toBeVisible();
+	await expect(files.getByRole('progressbar')).toHaveCount(0);
 }

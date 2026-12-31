@@ -3,6 +3,10 @@ import { defineConfig } from 'vitest/config';
 import adapter from '@sveltejs/adapter-vercel';
 import { sveltekit } from '@sveltejs/kit/vite';
 
+// Dibaca saat build; hanya diganti untuk Drive tiruan lokal.
+const uploadOrigin = (process.env.UPLOAD_ORIGIN ??
+	'https://www.googleapis.com') as `https://${string}.${string}`;
+
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
@@ -19,6 +23,8 @@ export default defineConfig({
 					'script-src': ['self'],
 					// Toast dan dialog memakai style inline.
 					'style-src': ['self', 'unsafe-inline'],
+					// Isi file dikirim langsung ke sesi unggah Google Drive.
+					'connect-src': ['self', uploadOrigin],
 					'img-src': ['self', 'data:'],
 					'object-src': ['none'],
 					'base-uri': ['none'],

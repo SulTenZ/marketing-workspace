@@ -15,8 +15,8 @@ export const activityLabel: Record<string, string> = {
 	'checklist.update': 'memperbarui checklist',
 	'checklist.delete': 'menghapus checklist',
 	'checklist.reorder': 'mengurutkan checklist',
-	'link.add': 'menambah link',
-	'link.delete': 'menghapus link',
+	'file.add': 'mengunggah file',
+	'file.delete': 'menghapus file',
 	'comment.add': 'berkomentar',
 	'comment.update': 'mengubah komentar',
 	'comment.delete': 'menghapus komentar'
@@ -36,6 +36,7 @@ const fieldLabel: Record<string, string> = {
 export function changeSummary(action: string, after: Record<string, unknown> | null): string {
 	if (!after) return '';
 	if (typeof after.label === 'string') return after.label;
+	if (typeof after.name === 'string') return after.name;
 	if (action !== 'task.update') return '';
 	const names = Object.keys(after).flatMap((name) => fieldLabel[name] ?? []);
 	return [...new Set(names)].join(', ');

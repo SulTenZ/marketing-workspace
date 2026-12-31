@@ -5,7 +5,7 @@ import { explain, type Task } from './tasks.svelte.js';
 type Params = { path: { id: string }; header: { 'Idempotency-Key': string } };
 type Body = { expected_version: number; admin_override_reason?: string };
 
-/** Satu tugas yang sedang dibuka beserta perubahan kecil pada checklist dan link. */
+/** Satu tugas yang sedang dibuka beserta perubahan kecil pada checklist dan file. */
 export class TaskEditor {
 	form = new FormState();
 	task = $state.raw() as Task;
@@ -22,6 +22,12 @@ export class TaskEditor {
 	/** Respons polling yang lebih lama daripada hasil mutasi terakhir diabaikan. */
 	show(next: Task) {
 		if (next.version >= this.task.version) this.task = next;
+	}
+
+	/** Hasil mutasi di luar submit, misalnya unggahan yang selesai. */
+	accept(next: Task) {
+		this.show(next);
+		this.changed(false);
 	}
 
 	/** DELETE tidak memiliki body; alasan dikirim percent-encoded karena header hanya ASCII. */

@@ -5,12 +5,16 @@ const REQUEST_HEADERS = [
 	'idempotency-key',
 	'if-match',
 	'origin',
+	'range',
 	'x-admin-override-reason',
 	'x-csrf-token'
 ];
 const RESPONSE_HEADERS = [
+	'accept-ranges',
 	'allow',
 	'cache-control',
+	'content-disposition',
+	'content-range',
 	'content-type',
 	'retry-after',
 	'x-content-type-options',

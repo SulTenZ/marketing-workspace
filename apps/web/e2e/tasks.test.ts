@@ -26,11 +26,6 @@ for (const username of ['supervisor', 'staff']) {
 
 		await page.getByLabel('Item baru').fill('Tulis caption');
 		await page.getByRole('button', { name: 'Tambah item' }).click();
-		await page.getByLabel('Nama link').fill('Draf');
-		await page.getByLabel('Alamat link').fill('https://example.com/draf');
-		await page.getByRole('button', { name: 'Tambah link' }).click();
-		const link = page.getByRole('link', { name: /^Draf/ });
-		await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
 
 		await page.getByRole('button', { name: 'Mulai' }).click();
 		await page.getByRole('button', { name: 'Tandai Selesai' }).click();
