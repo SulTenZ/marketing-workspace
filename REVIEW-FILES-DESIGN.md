@@ -1,8 +1,8 @@
 # Rancangan — Review dan File Hasil Kerja
 
-Tanggal: 31 Desember 2026 WITA. Status: **draf, menunggu persetujuan pemilik produk**. Belum ada kode yang berubah.
+Tanggal: 31 Desember 2026 WITA. Status: **disetujui pemilik produk** pada tanggal yang sama, dengan perubahan aturan komentar.
 
-Tanda *(usulan)* berarti pilihan perancang yang belum dikonfirmasi satu per satu oleh pemilik. Selebihnya berasal langsung dari pemilik.
+Tanda *(usulan)* berarti pilihan perancang; pemilik menyetujui rancangan ini secara keseluruhan. Selebihnya berasal langsung dari pemilik.
 
 ## Tujuan
 
@@ -79,6 +79,16 @@ Kiriman ke-1 · Minta Revisi: "Logonya kekecilan"
 - Unggahan menampilkan persentase, dapat dibatalkan, dan dapat dilanjutkan setelah koneksi putus selama halaman masih terbuka.
 - Beranda menampilkan daftar **Perlu dicek**. Papan mendapat kolom Menunggu Review. Notifikasi ke HP tetap di M6.
 
+## Komentar
+
+Permintaan pemilik: komentar dapat diubah atau dihapus seperti di GitHub. Rinciannya *(usulan)*:
+
+- Penulis dapat mengubah dan menghapus komentarnya sendiri. Supervisor dapat menghapus komentar siapa pun, tetapi tidak mengubah tulisan orang lain.
+- Komentar yang diubah berlabel "diedit" beserta waktunya. Komentar yang dihapus hilang dari daftar.
+- Riwayat tugas mencatat siapa yang mengubah atau menghapus dan kapan, tanpa menyimpan isi lama.
+- Catatan pada Minta Revisi adalah bagian dari keputusan review, sehingga tidak dapat diubah atau dihapus.
+- Tugas yang diarsipkan hanya dapat dibaca.
+
 ## Umur file
 
 - Video dihapus 7 hari setelah tugas Selesai atau diarsipkan *(angka usulan, sudah disampaikan)*. Riwayat, nama file, dan keputusan tetap ada.
@@ -135,13 +145,14 @@ Dua hal belum terbukti dan diuji lebih dahulu di preview dengan kode sekali paka
 Setelah rancangan ini disetujui, dokumen berikut diubah:
 
 - **PRD:** larangan upload file dan link sebagai hasil kerja dicabut; review Konten/Flyer milik Staff menjadi wajib oleh Supervisor; sakelar Requires Review dihapus.
+- **PRD §5.1 dan OQ-10:** komentar append-only diganti aturan pada bagian Komentar.
 - **AGENTS.md:** aturan "upload mengikuti pembatasan PRD", "jangan mengubah review menjadi approval hierarkis wajib", dan "`requires_review` default OFF" disesuaikan.
 - **TODO, ARCHITECTURE, openapi.yaml, dan ADR:** M3 mencakup tipe tugas, file, dan review.
 
 Dua kebijakan M2 yang masih menunggu konfirmasi ikut ditetapkan bersama rancangan ini:
 
 - Semua checklist harus dicentang sebelum tugas selesai atau diajukan untuk review.
-- Semua pengguna aktif boleh berkomentar; komentar tidak dapat diubah atau dihapus.
+- Semua pengguna aktif boleh berkomentar. Komentar dapat diubah dan dihapus seperti dijelaskan pada bagian Komentar.
 
 ## Diserahkan kepada pelaksana
 
