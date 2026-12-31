@@ -3,8 +3,8 @@ info:
   title: Unggulmart Marketing Workspace API
   version: 1.0.0
   description: |
-    Kontrak endpoint M1 (auth, users, settings, audit administrasi, health) dan M2
-    (tugas, dashboard). Endpoint domain lain dari PRD §14.2 ditambahkan bersama milestone-nya. Endpoint di sini
+    Kontrak endpoint M1 (auth, users, settings, audit administrasi, health), M2-M3
+    (tugas, review, file, dashboard), dan M4 (event, kalender). Endpoint domain lain dari PRD §14.2 ditambahkan bersama milestone-nya. Endpoint di sini
     adalah kontrak; status implementasi handler ada di TODO.md.
 
     Instant dikirim sebagai RFC3339 UTC. Unknown field pada body ditolak 400.
@@ -17,7 +17,7 @@ info:
     Tugas menambah 409 `INVALID_TRANSITION`, `REOPEN_REQUIRED`, `TASK_ARCHIVED`,
     `CHECKLIST_INCOMPLETE`, `ASSIGNEE_INACTIVE`, `REVIEW_REQUIRED`, `FILE_REQUIRED`, `STORAGE_FULL`, 503 `FILE_STORAGE_UNAVAILABLE`, serta 403
     `SELF_APPROVAL_FORBIDDEN`; deaktivasi akun menambah 409
-    `ACTIVE_RESPONSIBILITIES`.
+    `ACTIVE_RESPONSIBILITIES`; event menambah 409 `EVENT_ARCHIVED`.
 servers:
   - url: /api/v1
 tags:
@@ -25,6 +25,7 @@ tags:
   - name: users
   - name: admin
   - name: tasks
+  - name: events
   - name: health
 security:
   - SessionCookie: []
@@ -394,7 +395,7 @@ paths:
     get:
       tags: [tasks]
       operationId: getDashboard
-      summary: Hitungan tugas dan 20 aktivitas tim terbaru
+      summary: Hitungan tugas, event terdekat tim, dan 20 aktivitas terbaru
       parameters:
         - in: query
           name: scope
@@ -443,6 +444,9 @@ paths:
         - in: query
           name: kind
           schema: { $ref: '#/components/schemas/TaskKind' }
+        - in: query
+          name: event_id
+          schema: { type: string, format: uuid }
         - in: query
           name: reviewing
           description: true hanya menampilkan tugas yang menunggu review pengguna ini; scope diabaikan.
@@ -1162,6 +1166,220 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         default: { $ref: '#/components/responses/ServerError' }
+  /calendar:
+    get:
+      tags: [events]
+      operationId: getCalendar
+      summary: Event dan tenggat tugas pada satu rentang, beserta tanggal Hijriyah
+      parameters:
+        - in: query
+          name: start
+          required: true
+          description: Tanggal awal WITA, inklusif
+          schema: { type: string, format: date }
+        - in: query
+          name: end
+          required: true
+          description: Tanggal akhir WITA, eksklusif; maksimal 93 hari dari start
+          schema: { type: string, format: date }
+        - in: query
+          name: category
+          description: Boleh berulang; tanpa filter semua kategori.
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/CalendarCategory' }
+        - in: query
+          name: pic_id
+          description: PIC event atau tugas
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { $ref: '#/components/responses/CalendarResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: Daftar event, terbaru dibuat lebih dulu
+      parameters:
+        - in: query
+          name: start
+          description: Hanya event yang berakhir setelah awal tanggal WITA ini
+          schema: { type: string, format: date }
+        - in: query
+          name: end
+          description: Hanya event yang mulai sebelum awal tanggal WITA ini
+          schema: { type: string, format: date }
+        - in: query
+          name: pic_id
+          schema: { type: string, format: uuid }
+        - in: query
+          name: archived
+          description: true hanya menampilkan arsip.
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/EventList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        default: { $ref: '#/components/responses/ServerError' }
+    post:
+      tags: [events]
+      operationId: createEvent
+      summary: Buat event
+      description: |
+        PIC default adalah pembuat.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventCreate' }
+      responses:
+        '201': { $ref: '#/components/responses/EventResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events/{id}:
+    get:
+      tags: [events]
+      operationId: getEvent
+      summary: Detail event
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+      responses:
+        '200': { $ref: '#/components/responses/EventResult' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+    patch:
+      tags: [events]
+      operationId: updateEvent
+      summary: Ubah event (pembuat, PIC, atau Supervisor dengan alasan)
+      description: |
+        Hanya field yang dikirim yang berubah. Saat mengganti bentuk jadwal, kirim null untuk pasangan lama.
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventUpdate' }
+      responses:
+        '200': { $ref: '#/components/responses/EventResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events/{id}/archive:
+    post:
+      tags: [events]
+      operationId: archiveEvent
+      summary: Arsipkan event; tugas terkait tidak berubah
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/EventResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events/{id}/restore:
+    post:
+      tags: [events]
+      operationId: restoreEvent
+      summary: Pulihkan event
+      security:
+        - SessionCookie: []
+          CsrfHeader: []
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VersionAndReason' }
+      responses:
+        '200': { $ref: '#/components/responses/EventResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events/{id}/tasks:
+    get:
+      tags: [events]
+      operationId: listEventTasks
+      summary: Tugas terkait yang tidak diarsipkan
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/TaskList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
+  /events/{id}/activity:
+    get:
+      tags: [events]
+      operationId: listEventActivity
+      summary: Riwayat event, terbaru lebih dulu
+      parameters:
+        - $ref: '#/components/parameters/EventId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200': { $ref: '#/components/responses/EventHistory' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/ServerError' }
   /internal/cron/files:
     get:
       tags: [files]
@@ -1242,6 +1460,11 @@ components:
       required: true
       schema: { type: string, format: uuid }
     TaskId:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+    EventId:
       in: path
       name: id
       required: true
@@ -1424,6 +1647,190 @@ components:
         reason: { type: string, nullable: true }
         request_id: { type: string }
         created_at: { type: string, format: date-time }
+    EventCategory:
+      type: string
+      enum: [event, promo, content, meeting, general]
+    CalendarCategory:
+      type: string
+      enum: [event, promo, content, meeting, general, task]
+      description: task hanya untuk tenggat tugas.
+    EventScale: { type: string, enum: [large, small] }
+    EventAction: { type: string, enum: [edit, archive, restore] }
+    EventRef:
+      type: object
+      required: [id, title, is_archived]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        is_archived: { type: boolean }
+    Event:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - category
+        - scale
+        - creator
+        - pic
+        - location
+        - is_all_day
+        - start_date
+        - end_date
+        - starts_at
+        - ends_at
+        - progress
+        - archived_at
+        - version
+        - created_at
+        - updated_at
+        - allowed_actions
+        - needs_override_reason
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        category: { $ref: '#/components/schemas/EventCategory' }
+        scale: { $ref: '#/components/schemas/EventScale' }
+        creator: { $ref: '#/components/schemas/UserSummary' }
+        pic: { $ref: '#/components/schemas/UserSummary' }
+        location: { type: string }
+        is_all_day: { type: boolean }
+        start_date: { type: string, format: date, nullable: true, description: 'Tanggal WITA, hanya untuk event seharian' }
+        end_date: { type: string, format: date, nullable: true, description: 'Eksklusif; event satu hari berakhir keesokan harinya' }
+        starts_at: { type: string, format: date-time, nullable: true, description: Hanya untuk event berjam }
+        ends_at: { type: string, format: date-time, nullable: true }
+        progress:
+          type: object
+          description: Tugas terkait yang tidak diarsipkan.
+          required: [done, total]
+          properties:
+            done: { type: integer }
+            total: { type: integer }
+        archived_at: { type: string, format: date-time, nullable: true }
+        version: { $ref: '#/components/schemas/Version' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        allowed_actions:
+          type: array
+          description: Untuk tampilan; izin dihitung ulang pada setiap mutasi.
+          items: { $ref: '#/components/schemas/EventAction' }
+        needs_override_reason: { type: boolean, description: Pembaca adalah Supervisor di luar pembuat dan PIC. }
+    UpcomingEvent:
+      type: object
+      required:
+        - id
+        - title
+        - category
+        - scale
+        - is_all_day
+        - start_date
+        - end_date
+        - starts_at
+        - ends_at
+        - is_ongoing
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        category: { $ref: '#/components/schemas/EventCategory' }
+        scale: { $ref: '#/components/schemas/EventScale' }
+        is_all_day: { type: boolean }
+        start_date: { type: string, format: date, nullable: true, description: 'Tanggal WITA, hanya untuk event seharian' }
+        end_date: { type: string, format: date, nullable: true, description: 'Eksklusif; event satu hari berakhir keesokan harinya' }
+        starts_at: { type: string, format: date-time, nullable: true, description: Hanya untuk event berjam }
+        ends_at: { type: string, format: date-time, nullable: true }
+        is_ongoing: { type: boolean }
+    EventCreate:
+      type: object
+      additionalProperties: false
+      required: [title, category, scale, is_all_day]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+        description: { type: string, maxLength: 20000 }
+        category: { $ref: '#/components/schemas/EventCategory' }
+        scale: { $ref: '#/components/schemas/EventScale' }
+        pic_id: { type: string, format: uuid }
+        location: { type: string, maxLength: 500 }
+        is_all_day: { type: boolean }
+        start_date: { type: string, format: date, nullable: true, description: 'Tanggal WITA, hanya untuk event seharian' }
+        end_date: { type: string, format: date, nullable: true, description: 'Eksklusif; event satu hari berakhir keesokan harinya' }
+        starts_at: { type: string, format: date-time, nullable: true, description: Hanya untuk event berjam }
+        ends_at: { type: string, format: date-time, nullable: true }
+    EventUpdate:
+      type: object
+      additionalProperties: false
+      required: [expected_version]
+      properties:
+        expected_version: { $ref: '#/components/schemas/Version' }
+        title: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+        description: { type: string, maxLength: 20000 }
+        category: { $ref: '#/components/schemas/EventCategory' }
+        scale: { $ref: '#/components/schemas/EventScale' }
+        pic_id: { type: string, format: uuid }
+        location: { type: string, maxLength: 500 }
+        is_all_day: { type: boolean }
+        start_date: { type: string, format: date, nullable: true, description: 'Tanggal WITA, hanya untuk event seharian' }
+        end_date: { type: string, format: date, nullable: true, description: 'Eksklusif; event satu hari berakhir keesokan harinya' }
+        starts_at: { type: string, format: date-time, nullable: true, description: Hanya untuk event berjam }
+        ends_at: { type: string, format: date-time, nullable: true }
+        admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
+    EventHistoryEntry:
+      type: object
+      required: [id, actor, action, reason, before_data, after_data, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        actor: { $ref: '#/components/schemas/UserSummary' }
+        action: { type: string, example: event.update }
+        reason: { type: string, nullable: true }
+        before_data: { type: object, additionalProperties: true, nullable: true }
+        after_data: { type: object, additionalProperties: true, nullable: true }
+        created_at: { type: string, format: date-time }
+    CalendarItem:
+      type: object
+      required:
+        - id
+        - source_type
+        - source_id
+        - title
+        - start
+        - end
+        - all_day
+        - category
+        - pic
+        - status
+        - is_overdue
+        - url
+      properties:
+        id: { type: string, description: 'Gabungan source_type dan source_id, mis. task:uuid' }
+        source_type: { type: string, enum: [event, task] }
+        source_id: { type: string, format: uuid }
+        title: { type: string }
+        start: { type: string, description: Tanggal WITA bila all_day; selain itu date-time UTC }
+        end: { type: string, nullable: true, description: Eksklusif; null untuk tenggat berjam }
+        all_day: { type: boolean }
+        category: { $ref: '#/components/schemas/CalendarCategory' }
+        pic: { $ref: '#/components/schemas/UserSummary' }
+        status: { type: string, enum: [todo, in_progress, review, done], nullable: true, description: Hanya untuk tugas }
+        is_overdue: { type: boolean }
+        url: { type: string }
+    HijriDate:
+      type: object
+      required:
+        - gregorian_date
+        - hijri_day
+        - hijri_month
+        - hijri_year
+        - source
+        - source_version
+        - is_estimate
+      properties:
+        gregorian_date: { type: string, format: date }
+        hijri_day: { type: integer, minimum: 1, maximum: 30 }
+        hijri_month: { type: integer, minimum: 1, maximum: 12 }
+        hijri_year: { type: integer }
+        source: { type: string, example: calculated }
+        source_version: { type: string, example: tabular-civil }
+        is_estimate: { type: boolean, description: 'true berarti hitungan rumus, bukan penetapan resmi' }
     TaskStatus: { type: string, enum: [todo, in_progress, review, done] }
     Priority: { type: string, enum: [low, medium, high] }
     TaskKind:
@@ -1452,6 +1859,7 @@ components:
         - requires_review
         - due_date
         - due_at
+        - event
         - is_overdue
         - checklist
         - completed_at
@@ -1477,6 +1885,7 @@ components:
         requires_review: { type: boolean, description: Turunan; true untuk Konten atau Flyer yang dipegang Staff. }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true }
+        event: { type: object, allOf: [{ $ref: '#/components/schemas/EventRef' }], nullable: true }
         is_overdue: { type: boolean }
         checklist:
           type: object
@@ -1633,6 +2042,7 @@ components:
         kind: { $ref: '#/components/schemas/TaskKind' }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
+        event_id: { type: string, format: uuid, nullable: true, description: Event aktif; null melepas hubungan. }
     TaskUpdate:
       type: object
       additionalProperties: false
@@ -1647,6 +2057,7 @@ components:
         kind: { $ref: '#/components/schemas/TaskKind' }
         due_date: { type: string, format: date, nullable: true }
         due_at: { type: string, format: date-time, nullable: true, description: Tidak boleh bersama due_date. }
+        event_id: { type: string, format: uuid, nullable: true, description: Event aktif; null melepas hubungan. }
         admin_override_reason: { $ref: '#/components/schemas/OverrideReason' }
     VersionOnly:
       type: object
@@ -1771,6 +2182,49 @@ components:
             properties:
               data: { type: array, items: { $ref: '#/components/schemas/TaskSummary' } }
               page: { $ref: '#/components/schemas/Page' }
+    EventResult:
+      description: Keadaan event terkini
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data: { $ref: '#/components/schemas/Event' }
+    EventList:
+      description: Daftar event
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/Event' } }
+              page: { $ref: '#/components/schemas/Page' }
+    EventHistory:
+      description: Riwayat event
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data, page]
+            properties:
+              data: { type: array, items: { $ref: '#/components/schemas/EventHistoryEntry' } }
+              page: { $ref: '#/components/schemas/Page' }
+    CalendarResult:
+      description: Isi kalender
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [items, hijri_dates]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/CalendarItem' } }
+                  hijri_dates: { type: array, items: { $ref: '#/components/schemas/HijriDate' } }
     CommentResult:
       description: Komentar tersimpan
       content:
@@ -1829,7 +2283,7 @@ components:
             properties:
               data:
                 type: object
-                required: [counts, activities]
+                required: [counts, events, activities]
                 properties:
                   counts:
                     type: object
@@ -1841,6 +2295,7 @@ components:
                       review: { type: integer }
                       done: { type: integer }
                       overdue: { type: integer }
+                  events: { type: array, items: { $ref: '#/components/schemas/UpcomingEvent' } }
                   activities: { type: array, items: { $ref: '#/components/schemas/Activity' } }
     Session:
       description: Sesi aktif

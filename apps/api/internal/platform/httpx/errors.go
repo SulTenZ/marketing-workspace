@@ -41,6 +41,7 @@ const (
 	InvalidTransition      ErrorCode = "INVALID_TRANSITION"
 	ReopenRequired         ErrorCode = "REOPEN_REQUIRED"
 	TaskArchived           ErrorCode = "TASK_ARCHIVED"
+	EventArchived          ErrorCode = "EVENT_ARCHIVED"
 	ChecklistIncomplete    ErrorCode = "CHECKLIST_INCOMPLETE"
 	AssigneeInactive       ErrorCode = "ASSIGNEE_INACTIVE"
 	ReviewRequired         ErrorCode = "REVIEW_REQUIRED"
@@ -123,15 +124,17 @@ func errorInfo(code ErrorCode) (ErrorCode, int, string) {
 	case ActiveResponsibilities:
 		return code, http.StatusConflict, "Akun masih memegang tanggung jawab yang belum selesai."
 	case InvalidTransition:
-		return code, http.StatusConflict, "Aksi ini tidak dapat dilakukan pada status tugas sekarang."
+		return code, http.StatusConflict, "Aksi ini tidak dapat dilakukan pada status sekarang."
 	case ReopenRequired:
 		return code, http.StatusConflict, "Tugas sudah selesai. Buka kembali sebelum mengubahnya."
 	case TaskArchived:
 		return code, http.StatusConflict, "Tugas sudah diarsipkan. Pulihkan sebelum mengubahnya."
+	case EventArchived:
+		return code, http.StatusConflict, "Event sudah diarsipkan. Pulihkan sebelum mengubahnya."
 	case ChecklistIncomplete:
 		return code, http.StatusConflict, "Selesaikan semua item checklist terlebih dahulu."
 	case AssigneeInactive:
-		return code, http.StatusConflict, "Akun penanggung jawab tugas ini sudah nonaktif. Aktifkan akunnya sebelum melanjutkan tugas."
+		return code, http.StatusConflict, "Akun penanggung jawabnya sudah nonaktif. Aktifkan akunnya sebelum melanjutkan."
 	case ReviewRequired:
 		return code, http.StatusConflict, "Konten dan flyer dari Staff harus disetujui Supervisor."
 	case SelfApprovalForbidden:

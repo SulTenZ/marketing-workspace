@@ -21,6 +21,7 @@ func (s *Service) Mount(r chi.Router, base string) {
 	r.Get(base+"/activities", s.handleActivities)
 	r.Get(base+"/tasks", s.handleList)
 	r.Post(base+"/tasks", s.handleCreate)
+	r.Get(base+"/events/{id}/tasks", s.handleEventTasks)
 	task := base + "/tasks/{id}"
 	r.Get(task, s.handleGet)
 	r.Patch(task, s.handleUpdate)
@@ -69,6 +70,19 @@ func (s *Service) handleList(w http.ResponseWriter, r *http.Request) {
 	httpx.WritePage(w, page, tasks, func(t Summary) (time.Time, string) { return t.CreatedAt, t.ID })
 }
 
+func (s *Service) handleEventTasks(w http.ResponseWriter, r *http.Request) {
+	id, page, ok := s.childPage(w, r, "calendar_events")
+	if !ok {
+		return
+	}
+	tasks, err := s.list(r.Context(), reader(r), filter{event: &id}, page)
+	if err != nil {
+		httpx.Fail(w, r, err)
+		return
+	}
+	httpx.WritePage(w, page, tasks, func(t Summary) (time.Time, string) { return t.CreatedAt, t.ID })
+}
+
 func parseFilter(query url.Values, me string) (f filter, ok bool) {
 	ok = true
 	optional := func(name string, valid func(string) bool) *string {
@@ -96,6 +110,7 @@ func parseFilter(query url.Values, me string) (f filter, ok bool) {
 	if flag("reviewing") {
 		f.reviewer = &me
 	}
+	f.event = optional("event_id", command.ValidUUID)
 	// Default tim adalah "Tugas Saya" (PRD 6.1); filter PIC atau reviewer menggantikannya.
 	if scope := optional("scope", oneOf("mine", "team")); f.assignee == nil && f.reviewer == nil && (scope == nil || *scope == "mine") {
 		f.assignee = &me
@@ -272,7 +287,7 @@ func (s *Service) handleDelete(param string, remove deleteFunc) http.HandlerFunc
 }
 
 func (s *Service) handleComments(w http.ResponseWriter, r *http.Request) {
-	id, page, ok := s.childPage(w, r)
+	id, page, ok := s.childPage(w, r, "tasks")
 	if !ok {
 		return
 	}
@@ -329,7 +344,7 @@ func (s *Service) handleDeleteComment(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) handleHistory(w http.ResponseWriter, r *http.Request) {
-	id, page, ok := s.childPage(w, r)
+	id, page, ok := s.childPage(w, r, "tasks")
 	if !ok {
 		return
 	}
@@ -370,8 +385,8 @@ func (s *Service) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	command.Respond(w, r, http.StatusOK, dashboard, err)
 }
 
-// childPage memastikan task ada agar ID salah tidak terlihat seperti daftar kosong.
-func (s *Service) childPage(w http.ResponseWriter, r *http.Request) (string, httpx.Page, bool) {
+// childPage memastikan induknya ada agar ID salah tidak terlihat seperti daftar kosong.
+func (s *Service) childPage(w http.ResponseWriter, r *http.Request, table string) (string, httpx.Page, bool) {
 	id, ok := command.PathID(w, r, "id")
 	if !ok {
 		return "", httpx.Page{}, false
@@ -379,7 +394,7 @@ func (s *Service) childPage(w http.ResponseWriter, r *http.Request) (string, htt
 	page, err := httpx.ParsePage(r.URL.Query())
 	if err == nil {
 		var exists bool
-		if err = s.pool.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM tasks WHERE id = $1)`, id).Scan(&exists); err == nil && !exists {
+		if err = s.pool.QueryRow(r.Context(), `SELECT EXISTS (SELECT FROM `+table+` WHERE id = $1)`, id).Scan(&exists); err == nil && !exists {
 			err = httpx.NotFound
 		}
 	}

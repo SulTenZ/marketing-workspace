@@ -149,9 +149,8 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 				return entry{}, httpx.LastSupervisor
 			}
 		}
-		// Guard PIC event ditambahkan bersama domainnya (M4).
 		if before.IsActive && !after.IsActive {
-			if err := rejectOpenTasks(ctx, tx, id); err != nil {
+			if err := rejectResponsibilities(ctx, tx, id); err != nil {
 				return entry{}, err
 			}
 		}
@@ -335,9 +334,10 @@ func lockAccount(ctx context.Context, tx pgx.Tx, id string, version int64) (Acco
 	return account, err
 }
 
-// rejectOpenTasks mencakup tugas sebagai PIC dan review yang menunggu. Ia berjalan setelah lock FOR UPDATE akun. Assignment mengunci akun yang sama
+// rejectResponsibilities mencakup tugas sebagai PIC, review yang menunggu, dan event yang belum
+// berakhir. Ia berjalan setelah lock FOR UPDATE akun. Assignment mengunci akun yang sama
 // FOR SHARE, sehingga tugas baru pasti sudah commit atau akan melihat akun nonaktif.
-func rejectOpenTasks(ctx context.Context, tx pgx.Tx, id string) error {
+func rejectResponsibilities(ctx context.Context, tx pgx.Tx, id string) error {
 	var count int
 	var sample *string
 	if err := tx.QueryRow(ctx, `
@@ -346,12 +346,23 @@ func rejectOpenTasks(ctx context.Context, tx pgx.Tx, id string) error {
 			WHERE archived_at IS NULL AND (assignee_id = $1 AND status <> 'done' OR reviewer_id = $1 AND status = 'review')) open`, id).Scan(&count, &sample); err != nil {
 		return err
 	}
-	if count == 0 {
-		return nil
+	if count > 0 {
+		return &httpx.Problem{Code: httpx.ActiveResponsibilities, Fields: map[string]string{
+			"is_active": fmt.Sprintf("Masih memegang %d tugas terbuka atau review, antara lain %s. Pindahkan atau selesaikan dahulu.", count, *sample),
+		}}
 	}
-	return &httpx.Problem{Code: httpx.ActiveResponsibilities, Fields: map[string]string{
-		"is_active": fmt.Sprintf("Masih memegang %d tugas terbuka atau review, antara lain %s. Pindahkan atau selesaikan dahulu.", count, *sample),
-	}}
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*), min(title) FROM calendar_events
+		WHERE pic_id = $1 AND archived_at IS NULL
+			AND COALESCE(ends_at, end_date::timestamp AT TIME ZONE 'Asia/Makassar') > now()`, id).Scan(&count, &sample); err != nil {
+		return err
+	}
+	if count > 0 {
+		return &httpx.Problem{Code: httpx.ActiveResponsibilities, Fields: map[string]string{
+			"is_active": fmt.Sprintf("Masih memegang %d event yang belum berakhir, antara lain %s. Pindahkan dahulu.", count, *sample),
+		}}
+	}
+	return nil
 }
 
 func readAccount(ctx context.Context, tx pgx.Tx, id string) (Account, error) {

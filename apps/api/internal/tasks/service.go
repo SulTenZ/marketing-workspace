@@ -9,7 +9,6 @@ import (
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"unggulmart/marketing-workspace/apps/api/internal/command"
@@ -51,7 +50,8 @@ func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateI
 	fields := map[string]string{}
 	next := content{
 		Title: input.Title, Description: input.Description, AssigneeID: cmd.Actor.User.ID, Priority: "medium", Kind: "other",
-		DueDate: input.DueDate, DueAt: parseInstant(fields, input.DueAt),
+		DueDate: input.DueDate, DueAt: command.ParseInstant(fields, "due_at", input.DueAt),
+		EventID: input.EventID,
 	}
 	if input.AssigneeID != nil {
 		next.AssigneeID = *input.AssigneeID
@@ -70,11 +70,14 @@ func (s *Service) Create(ctx context.Context, cmd command.Command, input CreateI
 		if err := lockAssignee(ctx, tx, next.AssigneeID); err != nil {
 			return entry{}, err
 		}
+		if err := lockEvent(ctx, tx, next.EventID); err != nil {
+			return entry{}, err
+		}
 		id := uuid.New().String()
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO tasks (id, title, description, creator_id, assignee_id, priority, due_date, due_at, kind)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::text::date, $8, $9)`,
-			id, next.Title, next.Description, actor.id, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind); err != nil {
+			INSERT INTO tasks (id, title, description, creator_id, assignee_id, priority, due_date, due_at, kind, event_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::text::date, $8, $9, $10)`,
+			id, next.Title, next.Description, actor.id, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind, next.EventID); err != nil {
 			return entry{}, err
 		}
 		return entry{taskID: id, action: "task.create", after: next.data()},
@@ -86,22 +89,25 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 	return s.change(ctx, cmd, id, guard{action: Edit, version: input.ExpectedVersion, override: input.OverrideReason, revises: true}, nil,
 		func(tx pgx.Tx, actor viewer, t *Task) (entry, error) {
 			before, next, fields := t.content(), t.content(), map[string]string{}
-			assign(fields, "title", &next.Title, input.Title)
-			assign(fields, "description", &next.Description, input.Description)
-			assign(fields, "assignee_id", &next.AssigneeID, input.AssigneeID)
-			assign(fields, "priority", &next.Priority, input.Priority)
-			assign(fields, "kind", &next.Kind, input.Kind)
+			command.Assign(fields, "title", &next.Title, input.Title)
+			command.Assign(fields, "description", &next.Description, input.Description)
+			command.Assign(fields, "assignee_id", &next.AssigneeID, input.AssigneeID)
+			command.Assign(fields, "priority", &next.Priority, input.Priority)
+			command.Assign(fields, "kind", &next.Kind, input.Kind)
 			if input.DueDate.Set {
 				next.DueDate = input.DueDate.Value
 			}
 			if input.DueAt.Set {
-				next.DueAt = parseInstant(fields, input.DueAt.Value)
+				next.DueAt = command.ParseInstant(fields, "due_at", input.DueAt.Value)
+			}
+			if input.EventID.Set {
+				next.EventID = input.EventID.Value
 			}
 			next.check(fields)
 			if err := httpx.Invalid(fields); err != nil {
 				return entry{}, err
 			}
-			old, changed := diff(before.data(), next.data())
+			old, changed := command.Diff(before.data(), next.data())
 			if len(changed) == 0 {
 				return entry{}, nil
 			}
@@ -120,10 +126,15 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 					return entry{}, err
 				}
 			}
+			if _, moved := changed["event_id"]; moved {
+				if err := lockEvent(ctx, tx, next.EventID); err != nil {
+					return entry{}, err
+				}
+			}
 			_, err := tx.Exec(ctx, `
 				UPDATE tasks SET title = $2, description = $3, assignee_id = $4, priority = $5, due_date = $6::text::date, due_at = $7,
-					kind = $8, reviewer_id = NULLIF(reviewer_id, $4) -- reviewer lama yang menjadi PIC tidak lagi mereview
-				WHERE id = $1`, id, next.Title, next.Description, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind)
+					kind = $8, event_id = $9, reviewer_id = NULLIF(reviewer_id, $4) -- reviewer lama yang menjadi PIC tidak lagi mereview
+				WHERE id = $1`, id, next.Title, next.Description, next.AssigneeID, next.Priority, next.DueDate, next.DueAt, next.Kind, next.EventID)
 			return entry{action: "task.update", before: old, after: changed}, err
 		})
 }
@@ -132,7 +143,7 @@ func (s *Service) Update(ctx context.Context, cmd command.Command, id string, in
 func (s *Service) Transition(ctx context.Context, cmd command.Command, id string, action Action, version int64, reason string) (Task, error) {
 	fields := map[string]string{}
 	if action != Start && action != Complete {
-		checkText(fields, "reason", reason, 1, maxText)
+		command.CheckText(fields, "reason", reason, 1, command.MaxText)
 	}
 	// Alasan aksi sekaligus menjadi alasan override; aksi lain tidak dapat di-override.
 	return s.change(ctx, cmd, id, guard{action: action, version: version, reason: reason, override: reason}, fields,
@@ -199,7 +210,7 @@ func openItems(t *Task) map[string]string {
 
 func (s *Service) AddItem(ctx context.Context, cmd command.Command, id, label string, version int64, override string) (Task, error) {
 	fields := map[string]string{}
-	checkText(fields, "label", label, 1, maxLabel)
+	command.CheckText(fields, "label", label, 1, maxLabel)
 	return s.change(ctx, cmd, id, guard{action: Edit, version: version, override: override, revises: true}, fields,
 		func(tx pgx.Tx, _ viewer, t *Task) (entry, error) {
 			if len(t.Items) >= maxChecklist {
@@ -216,7 +227,7 @@ func (s *Service) AddItem(ctx context.Context, cmd command.Command, id, label st
 func (s *Service) UpdateItem(ctx context.Context, cmd command.Command, id, itemID string, label *string, checked *bool, version int64, override string) (Task, error) {
 	fields := map[string]string{}
 	if label != nil {
-		checkText(fields, "label", *label, 1, maxLabel)
+		command.CheckText(fields, "label", *label, 1, maxLabel)
 	} else if checked == nil {
 		fields["label"] = "Tidak ada perubahan yang dikirim."
 	}
@@ -296,8 +307,8 @@ func (s *Service) change(ctx context.Context, cmd command.Command, id string, g 
 	if fields == nil {
 		fields = map[string]string{}
 	}
-	checkVersion(fields, g.version)
-	checkText(fields, "admin_override_reason", g.override, 0, maxText)
+	command.CheckVersion(fields, g.version)
+	command.CheckText(fields, "admin_override_reason", g.override, 0, command.MaxText)
 	if err := httpx.Invalid(fields); err != nil {
 		return Task{}, err
 	}
@@ -328,7 +339,7 @@ func onTask(ctx context.Context, id string, g guard, apply func(pgx.Tx, viewer, 
 		override := g.version != 0 && g.action != Approve && g.action != RequestChanges && actor.overrides(&task.Summary)
 		if override {
 			fields := map[string]string{}
-			checkText(fields, "admin_override_reason", g.override, 1, maxText)
+			command.CheckText(fields, "admin_override_reason", g.override, 1, command.MaxText)
 			if err := httpx.Invalid(fields); err != nil {
 				return entry{}, err
 			}
@@ -354,28 +365,11 @@ func onTask(ctx context.Context, id string, g guard, apply func(pgx.Tx, viewer, 
 	}
 }
 
-// run adalah transaksi semua mutasi task: serialisasi key, actor aktif, replay, aksi,
-// history, lalu pembacaan hasil. Error apa pun membatalkan seluruhnya.
+// run adalah transaksi semua mutasi task: replay, aksi, history, lalu pembacaan hasil. Error apa pun membatalkan seluruhnya.
 func run[T any](ctx context.Context, s *Service, cmd command.Command, read func(context.Context, pgx.Tx, viewer, entry) (T, error), action func(pgx.Tx, viewer) (entry, error)) (T, error) {
 	var result T
-	fingerprint, err := cmd.Fingerprint(s.key)
-	if err != nil {
-		return result, err
-	}
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		actor := viewer{id: cmd.Actor.User.ID}
-		// Dua permintaan dengan key sama antre di sini, termasuk create yang belum punya task.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1 || $2, 0))`, actor.id, cmd.Key); err != nil {
-			return err
-		}
-		// FOR SHARE: akun tidak dapat dinonaktifkan atau berganti role di tengah mutasi.
-		var active bool
-		if err := tx.QueryRow(ctx, `SELECT is_active, role = 'supervisor' FROM users WHERE id = $1 FOR SHARE`, actor.id).Scan(&active, &actor.supervisor); err != nil {
-			return err
-		}
-		if !active {
-			return httpx.SessionInvalid
-		}
+	err := cmd.Transact(ctx, s.pool, s.key, func(tx pgx.Tx, supervisor bool, fingerprint []byte) error {
+		actor := viewer{cmd.Actor.User.ID, supervisor}
 		var stored []byte
 		var change entry
 		err := tx.QueryRow(ctx, `
@@ -399,11 +393,6 @@ func run[T any](ctx context.Context, s *Service, cmd command.Command, read func(
 		result, err = read(ctx, tx, actor, change)
 		return err
 	})
-	// Deaktivasi yang mengantre di antara dua lock pengguna dapat memicu deadlock; aman diulang.
-	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "40P01" {
-		err = httpx.VersionConflict
-	}
 	return result, err
 }
 
@@ -433,13 +422,15 @@ func lockAssignee(ctx context.Context, tx pgx.Tx, id string) error {
 	return err
 }
 
-func assign(fields map[string]string, name string, target *string, value command.Optional[string]) {
-	if !value.Set {
-		return
+// lockEvent memastikan tugas hanya dihubungkan ke event aktif, juga bila event sedang diarsipkan.
+func lockEvent(ctx context.Context, tx pgx.Tx, id *string) error {
+	if id == nil {
+		return nil
 	}
-	if value.Value == nil {
-		fields[name] = "Wajib diisi."
-		return
+	var active bool
+	err := tx.QueryRow(ctx, `SELECT archived_at IS NULL FROM calendar_events WHERE id = $1 FOR SHARE`, *id).Scan(&active)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
+		return httpx.Invalid(map[string]string{"event_id": "Pilih event yang masih aktif."})
 	}
-	*target = *value.Value
+	return err
 }

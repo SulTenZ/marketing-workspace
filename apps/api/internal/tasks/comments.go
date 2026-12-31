@@ -11,7 +11,7 @@ import (
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 )
 
-var commentColumns = `m.id::text, ` + person("u") + `, m.body, m.created_at, m.edited_at, t.archived_at IS NOT NULL
+var commentColumns = `m.id::text, ` + PersonJSON("u") + `, m.body, m.created_at, m.edited_at, t.archived_at IS NOT NULL
 	FROM task_comments m JOIN users u ON u.id = m.author_id JOIN tasks t ON t.id = m.task_id WHERE m.deleted_at IS NULL AND `
 
 func scanComment(actor viewer) pgx.RowToFunc[Comment] {
@@ -47,7 +47,7 @@ func (s *Service) comments(ctx context.Context, actor viewer, taskID string, pag
 // AddComment tidak memakai expected_version dan tidak menaikkan versi task (PRD 16.2).
 func (s *Service) AddComment(ctx context.Context, cmd command.Command, id, body string) (Comment, error) {
 	fields := map[string]string{}
-	checkText(fields, "body", body, 1, maxText)
+	command.CheckText(fields, "body", body, 1, command.MaxText)
 	if err := httpx.Invalid(fields); err != nil {
 		return Comment{}, err
 	}
@@ -61,7 +61,7 @@ func (s *Service) AddComment(ctx context.Context, cmd command.Command, id, body 
 // UpdateComment hanya untuk penulisnya. Riwayat tidak menyimpan isi lama maupun baru.
 func (s *Service) UpdateComment(ctx context.Context, cmd command.Command, id, commentID, body string) (Comment, error) {
 	fields := map[string]string{}
-	checkText(fields, "body", body, 1, maxText)
+	command.CheckText(fields, "body", body, 1, command.MaxText)
 	if err := httpx.Invalid(fields); err != nil {
 		return Comment{}, err
 	}

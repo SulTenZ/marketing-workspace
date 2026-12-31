@@ -43,7 +43,7 @@ var (
 // checkFile menentukan tipe media dari ekstensi; tipe dari browser tidak dipercaya.
 func checkFile(kind, name string, size int64) (string, error) {
 	fields := map[string]string{}
-	checkText(fields, "name", name, 1, maxFileName)
+	command.CheckText(fields, "name", name, 1, maxFileName)
 	extension, limit := strings.ToLower(path.Ext(name)), int64(maxFile)
 	media, message := "", ""
 	switch kind {

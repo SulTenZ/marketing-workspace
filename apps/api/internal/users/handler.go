@@ -156,7 +156,8 @@ func (s *Service) HandleAudit(w http.ResponseWriter, r *http.Request) {
 	rows, _ := s.pool.Query(r.Context(), `
 		SELECT id::text, actor_id::text, subject_user_id::text, entity_type, action, before_data, after_data, reason, request_id, created_at
 		FROM audit_logs
-		WHERE ($1::uuid IS NULL OR actor_id = $1)
+		WHERE event_id IS NULL -- riwayat event tampil pada eventnya
+			AND ($1::uuid IS NULL OR actor_id = $1)
 			AND ($2::text IS NULL OR action = $2)
 			AND ($3::text IS NULL OR created_at >= $3::date::timestamp AT TIME ZONE 'Asia/Makassar')
 			AND ($4::text IS NULL OR created_at < ($4::date + 1)::timestamp AT TIME ZONE 'Asia/Makassar')

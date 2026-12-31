@@ -3,9 +3,7 @@
 package tasks
 
 import (
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"unggulmart/marketing-workspace/apps/api/internal/command"
 )
@@ -13,7 +11,6 @@ import (
 const (
 	maxTitle       = 160
 	maxDescription = 20000
-	maxText        = 5000 // komentar dan alasan
 	maxLabel       = 500
 	maxChecklist   = 100
 )
@@ -30,6 +27,13 @@ type Progress struct {
 	Total int `json:"total"`
 }
 
+// EventRef adalah event terkait; tugas tetap berjalan walau eventnya diarsipkan.
+type EventRef struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	IsArchived bool   `json:"is_archived"`
+}
+
 // Summary adalah bentuk task pada daftar dan papan.
 type Summary struct {
 	ID               string     `json:"id"`
@@ -43,6 +47,7 @@ type Summary struct {
 	Reviewer         *Person    `json:"reviewer"`
 	DueDate          *string    `json:"due_date"`
 	DueAt            *time.Time `json:"due_at"`
+	Event            *EventRef  `json:"event"`
 	IsOverdue        bool       `json:"is_overdue"`
 	Checklist        Progress   `json:"checklist"`
 	CompletedAt      *time.Time `json:"completed_at"`
@@ -117,6 +122,7 @@ type CreateInput struct {
 	Kind        *string `json:"kind"`
 	DueDate     *string `json:"due_date"`
 	DueAt       *string `json:"due_at"`
+	EventID     *string `json:"event_id"`
 }
 
 type UpdateInput struct {
@@ -129,6 +135,7 @@ type UpdateInput struct {
 	Kind            command.Optional[string] `json:"kind"`
 	DueDate         command.Optional[string] `json:"due_date"`
 	DueAt           command.Optional[string] `json:"due_at"`
+	EventID         command.Optional[string] `json:"event_id"`
 }
 
 // content adalah field task yang dapat diubah pengguna.
@@ -136,15 +143,20 @@ type content struct {
 	Title, Description, AssigneeID, Priority, Kind string
 	DueDate                                        *string
 	DueAt                                          *time.Time
+	EventID                                        *string
 }
 
 func (t *Task) content() content {
-	return content{t.Title, t.Description, t.Assignee.ID, t.Priority, t.Kind, t.DueDate, t.DueAt}
+	c := content{t.Title, t.Description, t.Assignee.ID, t.Priority, t.Kind, t.DueDate, t.DueAt, nil}
+	if t.Event != nil {
+		c.EventID = &t.Event.ID
+	}
+	return c
 }
 
 func (c content) check(fields map[string]string) {
-	checkText(fields, "title", c.Title, 1, maxTitle)
-	checkText(fields, "description", c.Description, 0, maxDescription)
+	command.CheckText(fields, "title", c.Title, 1, maxTitle)
+	command.CheckText(fields, "description", c.Description, 0, maxDescription)
 	if !command.ValidUUID(c.AssigneeID) {
 		fields["assignee_id"] = "Pilih penanggung jawab yang aktif."
 	}
@@ -156,9 +168,11 @@ func (c content) check(fields map[string]string) {
 	default:
 		fields["kind"] = "Pilih tipe Konten, Flyer, Dokumen, atau Lainnya."
 	}
+	if c.EventID != nil && !command.ValidUUID(*c.EventID) {
+		fields["event_id"] = "Pilih event yang masih aktif."
+	}
 	if c.DueDate != nil {
-		// Tahun dibatasi agar tanggal selalu dapat disimpan dan ditampilkan ulang.
-		if day, err := time.Parse(time.DateOnly, *c.DueDate); err != nil || day.Year() < 2000 {
+		if !command.ValidDate(*c.DueDate) {
 			fields["due_date"] = "Tanggal tenggat tidak valid."
 		}
 		if c.DueAt != nil {
@@ -170,7 +184,7 @@ func (c content) check(fields map[string]string) {
 func (c content) data() map[string]any {
 	out := map[string]any{
 		"title": c.Title, "description": c.Description, "assignee_id": c.AssigneeID, "priority": c.Priority, "kind": c.Kind,
-		"due_date": nil, "due_at": nil,
+		"due_date": nil, "due_at": nil, "event_id": nil,
 	}
 	if c.DueDate != nil {
 		out["due_date"] = *c.DueDate
@@ -178,46 +192,8 @@ func (c content) data() map[string]any {
 	if c.DueAt != nil {
 		out["due_at"] = c.DueAt.UTC().Format(time.RFC3339)
 	}
+	if c.EventID != nil {
+		out["event_id"] = *c.EventID
+	}
 	return out
-}
-
-// diff hanya menyisakan field yang berubah.
-func diff(before, after map[string]any) (map[string]any, map[string]any) {
-	old, next := map[string]any{}, map[string]any{}
-	for name, value := range after {
-		if before[name] != value {
-			old[name], next[name] = before[name], value
-		}
-	}
-	return old, next
-}
-
-func parseInstant(fields map[string]string, raw *string) *time.Time {
-	if raw == nil {
-		return nil
-	}
-	at, err := time.Parse(time.RFC3339, *raw)
-	if err != nil || at.Year() < 2000 || at.Year() > 9998 {
-		fields["due_at"] = "Waktu tenggat tidak valid."
-		return nil
-	}
-	// Presisi detik: tenggat diisi per menit dan dibandingkan kembali saat edit.
-	at = at.UTC().Truncate(time.Second)
-	return &at
-}
-
-func checkText(fields map[string]string, name, value string, min, max int) {
-	n := utf8.RuneCountInString(value)
-	switch {
-	case min > 0 && strings.TrimSpace(value) == "":
-		fields[name] = "Wajib diisi."
-	case n > max:
-		fields[name] = "Terlalu panjang."
-	}
-}
-
-func checkVersion(fields map[string]string, version int64) {
-	if version < 1 {
-		fields["expected_version"] = "Versi data wajib diisi."
-	}
 }

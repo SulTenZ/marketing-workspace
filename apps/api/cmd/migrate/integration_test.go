@@ -41,11 +41,11 @@ func TestMigrateEmptyDatabaseAndRerun(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	tables := testutil.Scalar(t, conn, `SELECT string_agg(tablename, ',' ORDER BY tablename) FROM pg_tables WHERE schemaname = 'public'`)
-	if tables != "audit_logs,auth_rate_limits,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_files,task_reviews,tasks,users,workspace_settings" {
+	if tables != "audit_logs,auth_rate_limits,calendar_events,goose_db_version,notifications,sessions,task_activity_logs,task_checklist_items,task_comments,task_files,task_reviews,tasks,users,workspace_settings" {
 		t.Fatal(tables)
 	}
-	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name IN ('event_id', 'reminder_id')`) != "0" {
-		t.Fatal("referensi event/reminder baru boleh ada mulai M4")
+	if testutil.Scalar(t, conn, `SELECT count(*) FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'reminder_id'`) != "0" {
+		t.Fatal("referensi reminder baru boleh ada mulai M5")
 	}
 	testutil.Exec(t, conn, `UPDATE workspace_settings SET default_reminder_time = '10:30'`)
 	if out, err = up(t.Context(), target, migrations); err != nil || !strings.Contains(out, "Selesai: 0 migration") {
@@ -295,6 +295,62 @@ func TestTaskConstraints(t *testing.T) {
 	testutil.Exec(t, conn, insert+`'done', now(), '`+userA+`', 'direct')`)
 }
 
+func TestEventConstraints(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	if _, err := up(t.Context(), target, migrations); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	insert := func(columns, values string) string {
+		return `INSERT INTO calendar_events (id, title, category, scale, creator_id, pic_id, is_all_day, ` + columns + `)
+			VALUES (gen_random_uuid(), 'Uji', 'event', 'small', '` + userA + `', '` + userA + `', ` + values + `)`
+	}
+	testutil.Exec(t, conn, insert("start_date, end_date", "true, '2026-11-07', '2026-11-08'"))
+	testutil.Exec(t, conn, insert("starts_at, ends_at", "false, now(), now() + interval '1 hour'"))
+	for name, query := range map[string]string{
+		"akhir tidak eksklusif":  insert("start_date, end_date", "true, '2026-11-07', '2026-11-07'"),
+		"seharian tanpa tanggal": insert("starts_at, ends_at", "true, now(), now() + interval '1 hour'"),
+		"berjam dengan tanggal":  insert("start_date, end_date", "false, '2026-11-07', '2026-11-08'"),
+		"dua bentuk jadwal":      insert("start_date, end_date, starts_at, ends_at", "true, '2026-11-07', '2026-11-08', now(), now() + interval '1 hour'"),
+		"seharian tanpa akhir":   insert("start_date", "true, '2026-11-07'"),
+		"berjam tanpa durasi":    insert("starts_at, ends_at", "false, now(), now()"),
+		"kategori task":          `UPDATE calendar_events SET category = 'task'`,
+		"arsip tanpa pelaku":     `UPDATE calendar_events SET archived_at = now()`,
+		"inbox tanpa sumber":     `INSERT INTO notifications (id, user_id, type, dedupe_key, title, body) VALUES (gen_random_uuid(), '` + userA + `', 'task_assigned', 'a', 'a', 'a')`,
+	} {
+		if _, err := conn.Exec(query); sqlState(err) != "23514" {
+			t.Errorf("%s: got %v, want 23514", name, err)
+		}
+	}
+}
+
+// Inbox dan tugas dari M3 tetap utuh saat referensi event ditambahkan.
+func TestUpgradeToEvents(t *testing.T) {
+	target, conn := testutil.NewDatabase(t)
+	dir := t.TempDir()
+	for _, name := range []string{"00001_foundation.sql", "00002_tasks.sql", "00003_review.sql", "00004_files.sql"} {
+		body, err := os.ReadFile(filepath.Join(migrations, name))
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, name), body, 0o600)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := up(t.Context(), target, dir); err != nil {
+		t.Fatal(err)
+	}
+	seedUser(t, conn)
+	testutil.Exec(t, conn, `INSERT INTO tasks (id, title, creator_id, assignee_id) VALUES ($1, 'Lama', $2, $2)`, opKey, userA)
+	testutil.Exec(t, conn, `INSERT INTO notifications (id, user_id, type, task_id, dedupe_key, title, body) VALUES (gen_random_uuid(), $1, 'task_assigned', $2, 'a', 'a', 'a')`, userA, opKey)
+	if _, err := up(t.Context(), target, migrations); err != nil {
+		t.Fatal(err)
+	}
+	if got := testutil.Scalar(t, conn, `SELECT count(*) FROM notifications n JOIN tasks t ON t.id = n.task_id WHERE t.event_id IS NULL AND n.event_id IS NULL`); got != "1" {
+		t.Fatal(got)
+	}
+}
+
 func TestRuntimeRoleThroughPool(t *testing.T) {
 	target, conn := testutil.NewDatabase(t)
 	if _, err := up(t.Context(), target, migrations); err != nil {
@@ -326,7 +382,7 @@ func TestRuntimeRoleThroughPool(t *testing.T) {
 		`UPDATE audit_logs SET action = 'palsu'`, `DELETE FROM audit_logs`, `TRUNCATE audit_logs`,
 		`DELETE FROM users`, `DELETE FROM workspace_settings`, `INSERT INTO workspace_settings DEFAULT VALUES`,
 		`CREATE TABLE liar (id int)`, `DROP TABLE audit_logs`, `SELECT * FROM goose_db_version`,
-		`ALTER TABLE audit_logs DISABLE TRIGGER ALL`, `DELETE FROM tasks`,
+		`ALTER TABLE audit_logs DISABLE TRIGGER ALL`, `DELETE FROM tasks`, `DELETE FROM calendar_events`,
 		`UPDATE task_activity_logs SET action = 'palsu'`, `DELETE FROM task_activity_logs`,
 		`UPDATE task_comments SET author_id = author_id`, `DELETE FROM task_comments`,
 	} {

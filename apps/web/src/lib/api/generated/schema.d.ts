@@ -200,7 +200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Hitungan tugas dan 20 aktivitas tim terbaru */
+        /** Hitungan tugas, event terdekat tim, dan 20 aktivitas terbaru */
         get: operations["getDashboard"];
         put?: never;
         post?: never;
@@ -657,6 +657,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Event dan tenggat tugas pada satu rentang, beserta tanggal Hijriyah */
+        get: operations["getCalendar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daftar event, terbaru dibuat lebih dulu */
+        get: operations["listEvents"];
+        put?: never;
+        /**
+         * Buat event
+         * @description PIC default adalah pembuat.
+         */
+        post: operations["createEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail event */
+        get: operations["getEvent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah event (pembuat, PIC, atau Supervisor dengan alasan)
+         * @description Hanya field yang dikirim yang berubah. Saat mengganti bentuk jadwal, kirim null untuk pasangan lama.
+         */
+        patch: operations["updateEvent"];
+        trace?: never;
+    };
+    "/events/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arsipkan event; tugas terkait tidak berubah */
+        post: operations["archiveEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pulihkan event */
+        post: operations["restoreEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tugas terkait yang tidak diarsipkan */
+        get: operations["listEventTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/events/{id}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Riwayat event, terbaru lebih dulu */
+        get: operations["listEventActivity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/internal/cron/files": {
         parameters: {
             query?: never;
@@ -814,6 +941,202 @@ export interface components {
             created_at: string;
         };
         /** @enum {string} */
+        EventCategory: "event" | "promo" | "content" | "meeting" | "general";
+        /**
+         * @description task hanya untuk tenggat tugas.
+         * @enum {string}
+         */
+        CalendarCategory: "event" | "promo" | "content" | "meeting" | "general" | "task";
+        /** @enum {string} */
+        EventScale: "large" | "small";
+        /** @enum {string} */
+        EventAction: "edit" | "archive" | "restore";
+        EventRef: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            is_archived: boolean;
+        };
+        Event: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            description: string;
+            category: components["schemas"]["EventCategory"];
+            scale: components["schemas"]["EventScale"];
+            creator: components["schemas"]["UserSummary"];
+            pic: components["schemas"]["UserSummary"];
+            location: string;
+            is_all_day: boolean;
+            /**
+             * Format: date
+             * @description Tanggal WITA, hanya untuk event seharian
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Eksklusif; event satu hari berakhir keesokan harinya
+             */
+            end_date: string | null;
+            /**
+             * Format: date-time
+             * @description Hanya untuk event berjam
+             */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            /** @description Tugas terkait yang tidak diarsipkan. */
+            progress: {
+                done: number;
+                total: number;
+            };
+            /** Format: date-time */
+            archived_at: string | null;
+            version: components["schemas"]["Version"];
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Untuk tampilan; izin dihitung ulang pada setiap mutasi. */
+            allowed_actions: components["schemas"]["EventAction"][];
+            /** @description Pembaca adalah Supervisor di luar pembuat dan PIC. */
+            needs_override_reason: boolean;
+        };
+        UpcomingEvent: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            category: components["schemas"]["EventCategory"];
+            scale: components["schemas"]["EventScale"];
+            is_all_day: boolean;
+            /**
+             * Format: date
+             * @description Tanggal WITA, hanya untuk event seharian
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Eksklusif; event satu hari berakhir keesokan harinya
+             */
+            end_date: string | null;
+            /**
+             * Format: date-time
+             * @description Hanya untuk event berjam
+             */
+            starts_at: string | null;
+            /** Format: date-time */
+            ends_at: string | null;
+            is_ongoing: boolean;
+        };
+        EventCreate: {
+            title: string;
+            description?: string;
+            category: components["schemas"]["EventCategory"];
+            scale: components["schemas"]["EventScale"];
+            /** Format: uuid */
+            pic_id?: string;
+            location?: string;
+            is_all_day: boolean;
+            /**
+             * Format: date
+             * @description Tanggal WITA, hanya untuk event seharian
+             */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Eksklusif; event satu hari berakhir keesokan harinya
+             */
+            end_date?: string | null;
+            /**
+             * Format: date-time
+             * @description Hanya untuk event berjam
+             */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+        };
+        EventUpdate: {
+            expected_version: components["schemas"]["Version"];
+            title?: string;
+            description?: string;
+            category?: components["schemas"]["EventCategory"];
+            scale?: components["schemas"]["EventScale"];
+            /** Format: uuid */
+            pic_id?: string;
+            location?: string;
+            is_all_day?: boolean;
+            /**
+             * Format: date
+             * @description Tanggal WITA, hanya untuk event seharian
+             */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Eksklusif; event satu hari berakhir keesokan harinya
+             */
+            end_date?: string | null;
+            /**
+             * Format: date-time
+             * @description Hanya untuk event berjam
+             */
+            starts_at?: string | null;
+            /** Format: date-time */
+            ends_at?: string | null;
+            admin_override_reason?: components["schemas"]["OverrideReason"];
+        };
+        EventHistoryEntry: {
+            /** Format: uuid */
+            id: string;
+            actor: components["schemas"]["UserSummary"];
+            /** @example event.update */
+            action: string;
+            reason: string | null;
+            before_data: {
+                [key: string]: unknown;
+            } | null;
+            after_data: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        CalendarItem: {
+            /** @description Gabungan source_type dan source_id, mis. task:uuid */
+            id: string;
+            /** @enum {string} */
+            source_type: "event" | "task";
+            /** Format: uuid */
+            source_id: string;
+            title: string;
+            /** @description Tanggal WITA bila all_day; selain itu date-time UTC */
+            start: string;
+            /** @description Eksklusif; null untuk tenggat berjam */
+            end: string | null;
+            all_day: boolean;
+            category: components["schemas"]["CalendarCategory"];
+            pic: components["schemas"]["UserSummary"];
+            /**
+             * @description Hanya untuk tugas
+             * @enum {string|null}
+             */
+            status: "todo" | "in_progress" | "review" | "done" | null;
+            is_overdue: boolean;
+            url: string;
+        };
+        HijriDate: {
+            /** Format: date */
+            gregorian_date: string;
+            hijri_day: number;
+            hijri_month: number;
+            hijri_year: number;
+            /** @example calculated */
+            source: string;
+            /** @example tabular-civil */
+            source_version: string;
+            /** @description true berarti hitungan rumus, bukan penetapan resmi */
+            is_estimate: boolean;
+        };
+        /** @enum {string} */
         TaskStatus: "todo" | "in_progress" | "review" | "done";
         /** @enum {string} */
         Priority: "low" | "medium" | "high";
@@ -847,6 +1170,7 @@ export interface components {
             due_date: string | null;
             /** Format: date-time */
             due_at: string | null;
+            event: components["schemas"]["EventRef"] | null;
             is_overdue: boolean;
             checklist: {
                 done: number;
@@ -978,6 +1302,11 @@ export interface components {
              * @description Tidak boleh bersama due_date.
              */
             due_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Event aktif; null melepas hubungan.
+             */
+            event_id?: string | null;
         };
         TaskUpdate: {
             expected_version: components["schemas"]["Version"];
@@ -994,6 +1323,11 @@ export interface components {
              * @description Tidak boleh bersama due_date.
              */
             due_at?: string | null;
+            /**
+             * Format: uuid
+             * @description Event aktif; null melepas hubungan.
+             */
+            event_id?: string | null;
             admin_override_reason?: components["schemas"]["OverrideReason"];
         };
         VersionOnly: {
@@ -1080,6 +1414,55 @@ export interface components {
                 };
             };
         };
+        /** @description Keadaan event terkini */
+        EventResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Event"];
+                };
+            };
+        };
+        /** @description Daftar event */
+        EventList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["Event"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Riwayat event */
+        EventHistory: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: components["schemas"]["EventHistoryEntry"][];
+                    page: components["schemas"]["Page"];
+                };
+            };
+        };
+        /** @description Isi kalender */
+        CalendarResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    data: {
+                        items: components["schemas"]["CalendarItem"][];
+                        hijri_dates: components["schemas"]["HijriDate"][];
+                    };
+                };
+            };
+        };
         /** @description Komentar tersimpan */
         CommentResult: {
             headers: {
@@ -1154,6 +1537,7 @@ export interface components {
                             done: number;
                             overdue: number;
                         };
+                        events: components["schemas"]["UpcomingEvent"][];
                         activities: components["schemas"]["Activity"][];
                     };
                 };
@@ -1299,6 +1683,7 @@ export interface components {
     parameters: {
         UserId: string;
         TaskId: string;
+        EventId: string;
         ItemId: string;
         ReviewId: string;
         CommentId: string;
@@ -1797,6 +2182,7 @@ export interface operations {
                 priority?: components["schemas"]["Priority"];
                 assignee_id?: string;
                 kind?: components["schemas"]["TaskKind"];
+                event_id?: string;
                 /** @description true hanya menampilkan tugas yang menunggu review pengguna ini; scope diabaikan. */
                 reviewing?: boolean;
                 overdue?: boolean;
@@ -2590,6 +2976,239 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            default: components["responses"]["ServerError"];
+        };
+    };
+    getCalendar: {
+        parameters: {
+            query: {
+                /** @description Tanggal awal WITA, inklusif */
+                start: string;
+                /** @description Tanggal akhir WITA, eksklusif; maksimal 93 hari dari start */
+                end: string;
+                /** @description Boleh berulang; tanpa filter semua kategori. */
+                category?: components["schemas"]["CalendarCategory"][];
+                /** @description PIC event atau tugas */
+                pic_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["CalendarResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listEvents: {
+        parameters: {
+            query?: {
+                /** @description Hanya event yang berakhir setelah awal tanggal WITA ini */
+                start?: string;
+                /** @description Hanya event yang mulai sebelum awal tanggal WITA ini */
+                end?: string;
+                pic_id?: string;
+                /** @description true hanya menampilkan arsip. */
+                archived?: boolean;
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["EventList"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    createEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCreate"];
+            };
+        };
+        responses: {
+            201: components["responses"]["EventResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    getEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["EventResult"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    updateEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventUpdate"];
+            };
+        };
+        responses: {
+            200: components["responses"]["EventResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    archiveEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["EventResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    restoreEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Pertahankan nilai yang sama saat mengulang aksi yang sama. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionAndReason"];
+            };
+        };
+        responses: {
+            200: components["responses"]["EventResult"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listEventTasks: {
+        parameters: {
+            query?: {
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["TaskList"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["ServerError"];
+        };
+    };
+    listEventActivity: {
+        parameters: {
+            query?: {
+                /** @description Nilai opaque dari page.next_cursor. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["EventId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["EventHistory"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["ServerError"];
         };
     };

@@ -82,9 +82,9 @@ func (s *Service) Decide(ctx context.Context, cmd command.Command, id, reviewID 
 	fields := map[string]string{}
 	switch action {
 	case RequestChanges:
-		checkText(fields, "note", note, 1, maxText)
+		command.CheckText(fields, "note", note, 1, command.MaxText)
 	case CancelReview:
-		checkText(fields, "reason", note, 1, maxText)
+		command.CheckText(fields, "reason", note, 1, command.MaxText)
 	}
 	return s.change(ctx, cmd, id, guard{action: action, version: version, reason: note, override: note}, fields,
 		func(tx pgx.Tx, actor viewer, t *Task) (entry, error) {
