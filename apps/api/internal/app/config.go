@@ -31,6 +31,7 @@ type Config struct {
 	IdempotencySecret string
 	MonitoringToken   string
 	ProxySecret       string
+	CronSecret        string
 	// Drive kosong berarti fitur file tidak tersedia.
 	Drive drive.Config
 }
@@ -56,17 +57,18 @@ func LoadConfig(lookup Lookup) (Config, error) {
 	cfg.CSRFSecret, _ = lookup("CSRF_SECRET")
 	cfg.RateLimitSecret, _ = lookup("RATE_LIMIT_SECRET")
 	cfg.IdempotencySecret, _ = lookup("IDEMPOTENCY_SECRET")
-	if token, ok := lookup("MONITORING_TOKEN"); ok {
-		if len(token) < minSecretBytes {
-			return Config{}, &ConfigError{Field: "MONITORING_TOKEN"}
+	for _, item := range []struct {
+		key  string
+		into *string
+	}{
+		{"MONITORING_TOKEN", &cfg.MonitoringToken}, {"PROXY_SECRET", &cfg.ProxySecret}, {"CRON_SECRET", &cfg.CronSecret},
+	} {
+		if value, ok := lookup(item.key); ok {
+			if len(value) < minSecretBytes {
+				return Config{}, &ConfigError{Field: item.key}
+			}
+			*item.into = value
 		}
-		cfg.MonitoringToken = token
-	}
-	if secret, ok := lookup("PROXY_SECRET"); ok {
-		if len(secret) < minSecretBytes {
-			return Config{}, &ConfigError{Field: "PROXY_SECRET"}
-		}
-		cfg.ProxySecret = secret
 	}
 	if err := loadDrive(lookup, &cfg); err != nil {
 		return Config{}, err
@@ -95,7 +97,7 @@ func LoadConfig(lookup Lookup) (Config, error) {
 			return Config{}, &ConfigError{Field: "LOG_LEVEL"}
 		}
 	}
-	// Cron/push belum diimplementasikan. Jangan menerima konfigurasi yang seolah
+	// Cron reminder dan push belum diimplementasikan. Jangan menerima konfigurasi yang seolah
 	// mengaktifkannya, pada environment mana pun, sebelum milestone terkait.
 	for _, key := range []string{"PUSH_ENABLED", "CRON_ENABLED"} {
 		if value, ok := lookup(key); ok && value != "false" {

@@ -16,7 +16,7 @@ Panduan ini berlaku untuk AI agent dan Codex yang bekerja di seluruh monorepo `m
 - Aplikasi ini adalah workspace internal Marketing Unggulmart untuk task, review, event, kalender, reminder, notifikasi, dan activity history.
 - Dashboard menampilkan aktivitas pekerjaan. Jangan menambah Sales/Product Analytics, Campaign Analytics, CRM, Basket Analysis, Competitor Intelligence, Employee Engagement Tracker, HR, atau reporting BOD khusus.
 - Tidak ada integrasi Affari/Google Calendar, WhatsApp automation, AI chatbot, native app, atau offline editing.
-- Link hasil pekerjaan diperbolehkan; upload file, recurring task/event, multi-reviewer, dan fitur tambahan mengikuti pembatasan PRD.
+- Hasil pekerjaan berupa file sesuai tipe tugas (PRD §6.3), disimpan di Google Drive lewat API; tidak ada link hasil pekerjaan. Recurring task/event, multi-reviewer, dan fitur tambahan mengikuti pembatasan PRD.
 - Bangun untuk satu tim kecil. Jangan menambahkan multi-tenancy, microservices, Redis, message broker, Kubernetes, Nx, atau Turborepo tanpa kebutuhan terukur dan keputusan arsitektur.
 
 ## Architecture & Ownership
@@ -53,15 +53,15 @@ Panduan ini berlaku untuk AI agent dan Codex yang bekerja di seluruh monorepo `m
 
 - Supervisor memiliki seluruh kemampuan Staff ditambah administrasi. Permission operasional mengikuti creator, PIC, dan reviewer sesuai matrix PRD.
 - Semua pengguna aktif dapat melihat pekerjaan tim; hak baca tidak otomatis memberi hak edit.
-- Staff boleh mereview pekerjaan Supervisor. Jangan mengubah review menjadi approval hierarkis wajib.
-- `requires_review` default OFF. PIC dapat melakukan direct completion melalui transisi sah ketika review tidak diwajibkan.
+- Konten dan Flyer dengan PIC Staff wajib disetujui Supervisor dan tidak dapat dimatikan. Selain itu review sukarela, dan Staff boleh mereview pekerjaan Supervisor. Jangan memperluas review wajib ke tugas lain.
+- Kewajiban review dihitung backend dari tipe tugas dan role PIC (PRD §16.1), bukan sakelar per tugas. PIC dapat melakukan direct completion melalui transisi sah ketika review tidak diwajibkan.
 - `Mark as Done` dan `Approve` adalah aksi berbeda. Simpan completed_by, completed_at, dan completion_method `direct` atau `review-approved` dengan benar.
 - Status hanya `todo`, `in_progress`, `review`, dan `done`. Overdue adalah kondisi turunan; archived adalah flag. Jangan menambah status untuk menggantikan keduanya.
 - Gunakan endpoint aksi dan state machine backend, bukan PATCH status bebas. Drag Kanban tunduk pada aturan yang sama.
 - Review membutuhkan reviewer aktif selain PIC/pengaju. Self-approval dilarang; self-completion melalui jalur direct diperbolehkan.
-- Saat Review, blok perubahan substantif sampai cancel review. Saat Done, perubahan substantif membutuhkan reopen. Komentar mengikuti izin PRD.
+- Saat Review, blok perubahan substantif sampai cancel review. Saat Done, perubahan substantif membutuhkan reopen. File termasuk perubahan substantif. Komentar mengikuti izin PRD.
 - Setiap resubmit membuat review round baru. Approval memvalidasi round aktif, reviewer, content revision, dan version; jangan menerima keputusan dari notifikasi lama.
-- Request Changes, cancel, reopen, perubahan kebijakan review, dan administrative override membutuhkan alasan/komentar sesuai PRD.
+- Request Changes, cancel, reopen, dan administrative override membutuhkan alasan/komentar sesuai PRD.
 - Reopen membersihkan completion terkini, bukan menghapus sejarah. Administrative override tidak boleh memalsukan reviewer atau memintas invariant approval.
 - Gunakan optimistic concurrency, transaksi, dan lock sesuai risiko. Uji approve-versus-cancel dan retry; jangan hanya mengandalkan tombol disabled.
 

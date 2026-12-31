@@ -192,7 +192,7 @@ Jika ada permintaan izin yang tertunda, laporkan persiapan yang sudah selesai da
 | Tests menunjukkan self-approval lolos | Perbaiki jika scope fix diotorisasi, uji negatif/race; jangan menghapus larangan self-approval |
 | M4 UI selesai tetapi perangkat UTC memperlihatkan tanggal salah | Task terkait tetap VERIFY/IN_PROGRESS; fitur kalender belum selesai |
 | Build lulus tetapi PostgreSQL integration belum dapat dijalankan | Laporkan NOT RUN dan kendala; task yang membutuhkan bukti transaksi belum DONE |
-| M3 belum lulus tetapi muncul ide upload file | Catat sebagai usulan di luar scope; jangan implementasikan atau mengubah PRD sendiri |
+| M3 belum lulus tetapi muncul ide recurring task | Catat sebagai usulan di luar scope; jangan implementasikan atau mengubah PRD sendiri |
 | “Siapkan release” tanpa perintah deploy | Selesaikan readiness, diff, tests dan rencana; minta izin hanya untuk eksekusi yang belum diotorisasi |
 | “Deploy versi X ke production Y” sudah eksplisit dan gate lengkap | Jalankan dalam cakupan izin itu, verifikasi deployment/smoke; jangan meminta konfirmasi identik lagi |
 | Seluruh file spesifikasi sudah dibuat, belum ada kode | Dokumen selesai; progres implementasi tidak berubah menjadi DONE |

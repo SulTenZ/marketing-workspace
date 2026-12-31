@@ -1,8 +1,8 @@
 # marketing-workspace
 
-Workspace internal Marketing Unggulmart untuk task, review opsional dua arah, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
+Workspace internal Marketing Unggulmart untuk task, file hasil kerja, review, event, kalender WITA, reminder, notifikasi, dan PWA. Stack yang direncanakan: SvelteKit/TypeScript, Go/Chi, dan PostgreSQL Neon.
 
-Status per 30 Desember 2026: M1 selesai dan fitur M2 (task tanpa review) terpasang pada preview Vercel/Neon; belum ada production yang dapat dipakai. Web memuat Beranda, daftar/papan/detail tugas, login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API task, login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
+Status per 31 Desember 2026: M1 selesai serta M2 (task) dan M3 (review dan file) terpasang pada preview Vercel/Neon; belum ada production yang dapat dipakai. Web memuat Beranda, daftar/papan/detail tugas, login, ganti password, profil, kelola pengguna, dan pengaturan; lokal dan adapter Vercel Go memakai router HTTP bersama, konfigurasi eksplisit, request ID, error JSON, timeout dan log aman. API task, login, sesi, kelola akun, pengaturan, dan audit administrasi tersedia di atas PostgreSQL. Status task/gate serta bukti terbaru dikelola hanya di [TODO.md](TODO.md).
 
 Seluruh dokumen Markdown proyek berada di root repository:
 
@@ -15,7 +15,7 @@ Seluruh dokumen Markdown proyek berada di root repository:
 | [SKILL.md](SKILL.md) | Panduan workflow berulang untuk proyek ini |
 | [WORKFLOW.md](WORKFLOW.md) | Otonomi, izin, verifikasi, dan serah terima |
 
-Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1 dan M2; status handler ada di TODO.
+Keputusan tooling dan boundary HTTP dicatat di [architecture-decisions.md](architecture-decisions.md). Dokumen deployment.md, runbook.md, dan CALENDAR-DATA.md akan dibuat di root saat dibutuhkan milestone. Kontrak API berada di [openapi.yaml](openapi.yaml), saat ini mencakup endpoint M1 sampai M3; status handler ada di TODO.
 
 Kode berada di apps/web dan apps/api. SQL migration berada di db/migrations/, dan asset dataset Hijriyah direncanakan di calendar-data/. Default produk tetap mengikuti PRD sampai dikonfirmasi sesuai tenggatnya.
 
@@ -106,10 +106,14 @@ API mendengarkan pada 127.0.0.1:8080. GET `/` atau path domain yang belum tersed
 | PROXY_SECRET | Opsional, bernilai sama di web dan API, minimal 32 karakter. Tanpa nilai, batas login per IP dipakai bersama oleh semua pengunjung web. |
 | API_BYPASS_SECRET | Opsional, hanya server web pada preview: Protection Bypass Vercel milik project API. |
 | MONITORING_TOKEN | Opsional: bearer untuk `/readyz`, minimal 32 karakter. Tanpa nilai, `/readyz` selalu 401. |
+| CRON_SECRET | Opsional: bearer untuk pembersihan file harian, minimal 32 karakter. Tanpa nilai, `/api/v1/internal/cron/files` selalu 401 dan file yang dihapus tidak pernah hilang dari Drive. |
+| DRIVE_CLIENT_ID / DRIVE_CLIENT_SECRET / DRIVE_REFRESH_TOKEN / DRIVE_FOLDER_ID | Opsional, diisi keempatnya atau tidak sama sekali. Tanpa nilai, unggah dan lihat file menjawab 503. Buat dengan `pnpm drive:auth`. |
+| DRIVE_BASE_URL | Hanya development dan loopback: alamat Drive tiruan. |
+| UPLOAD_ORIGIN | Hanya build web: origin unggah pada CSP; default `https://www.googleapis.com`. |
 | API_ORIGIN | Hanya server web, wajib: origin backend tanpa path; HTTPS kecuali loopback. Tanpa nilai, `/api/v1` menjawab 503. |
 | REQUEST_TIMEOUT | Opsional; default 10s, rentang 1s–30s |
 | LOG_LEVEL | Opsional; default info; debug/info/warn/error |
-| PUSH_ENABLED / CRON_ENABLED | Belum diimplementasikan: tidak diisi atau false. true, kosong, dan nilai lain ditolak pada M1-02, termasuk production. |
+| PUSH_ENABLED / CRON_ENABLED | Reminder dan push belum diimplementasikan (pembersihan file tidak memakai flag ini): tidak diisi atau false. true, kosong, dan nilai lain ditolak pada M1-02, termasuk production. |
 
 String kosong pada konfigurasi opsional yang diisi juga ditolak. Konfigurasi invalid membuat launcher berhenti dengan exit 1 sebelum membuka listener; adapter serverless mengembalikan 503 SERVICE_UNAVAILABLE dengan request ID dan tanpa membocorkan nilainya. Adapter menginisialisasi handler sekali per instance; perubahan environment memerlukan instance/cold start baru.
 

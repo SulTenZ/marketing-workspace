@@ -27,7 +27,7 @@ type Server struct {
 	files         map[string]*file
 	next          int
 	tokens        int
-	valid         string
+	valid         map[string]bool // Google membiarkan beberapa token akses berlaku bersamaan.
 	life          int
 	status        int
 	delay         time.Duration
@@ -40,7 +40,7 @@ func Config(baseURL string) drive.Config {
 }
 
 func New() *Server {
-	s := &Server{mux: http.NewServeMux(), files: map[string]*file{}, life: 3600, limit: "5497558138880", usage: "0"}
+	s := &Server{mux: http.NewServeMux(), files: map[string]*file{}, valid: map[string]bool{}, life: 3600, limit: "5497558138880", usage: "0"}
 	s.mux.HandleFunc("POST /token", s.grant)
 	s.mux.HandleFunc("GET /drive/v3/files/generateIds", s.private(s.generate))
 	s.mux.HandleFunc("GET /drive/v3/about", s.private(s.about))
@@ -59,7 +59,7 @@ func (s *Server) set(change func()) { s.mu.Lock(); defer s.mu.Unlock(); change()
 func (s *Server) Fail(status int)            { s.set(func() { s.status = status }) }
 func (s *Server) Delay(delay time.Duration)  { s.set(func() { s.delay = delay }) }
 func (s *Server) TokenLife(seconds int)      { s.set(func() { s.life = seconds }) }
-func (s *Server) RevokeToken()               { s.set(func() { s.valid = "" }) }
+func (s *Server) RevokeToken()               { s.set(func() { clear(s.valid) }) }
 func (s *Server) RejectRefresh(reject bool)  { s.set(func() { s.rejectRefresh = reject }) }
 func (s *Server) Quota(limit, usage string)  { s.set(func() { s.limit, s.usage = limit, usage }) }
 func (s *Server) Tokens() (count int)        { s.set(func() { count = s.tokens }); return }
@@ -81,8 +81,9 @@ func (s *Server) grant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.tokens++
-	s.valid = fmt.Sprintf("akses-%d", s.tokens)
-	reply(w, map[string]any{"access_token": s.valid, "expires_in": s.life})
+	token := fmt.Sprintf("akses-%d", s.tokens)
+	s.valid[token] = true
+	reply(w, map[string]any{"access_token": token, "expires_in": s.life})
 }
 
 func (s *Server) private(next http.HandlerFunc) http.HandlerFunc {
@@ -93,7 +94,7 @@ func (s *Server) private(next http.HandlerFunc) http.HandlerFunc {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		switch {
-		case s.valid == "" || r.Header.Get("Authorization") != "Bearer "+s.valid:
+		case !s.valid[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]:
 			http.Error(w, "token rahasia ditolak", http.StatusUnauthorized)
 		case s.status != 0:
 			http.Error(w, "gangguan rahasia", s.status)

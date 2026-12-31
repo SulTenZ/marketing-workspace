@@ -39,7 +39,7 @@ Jangan menyalin PRD ke skill atau memperbarui PRD hanya untuk membenarkan bug. S
 ## Invariant yang selalu dijaga
 
 - Pertahankan modular monolith: web untuk UI/API consumption; Go untuk business logic, authorization dan persistence; SQL migrations untuk schema.
-- Pertahankan stack dan satu workspace kecil. Jangan menambah analytics, upload, recurring items, multi-tenancy, broker atau infrastruktur di luar PRD.
+- Pertahankan stack dan satu workspace kecil. Jangan menambah analytics, recurring items, multi-tenancy, broker atau infrastruktur di luar PRD.
 - Ambil actor dari sesi. Hak baca tim tidak berarti hak edit. Supervisor bukan reviewer wajib dan tidak memiliki force approve.
 - Pertahankan empat status task; overdue turunan dan archive flag. Requires Review default OFF, review sukarela tetap boleh, dan ON memblok direct completion.
 - Bedakan complete dengan approve. Validasi actor, round aktif, version dan content revision; cegah self-approval serta approval hasil yang sudah berubah.

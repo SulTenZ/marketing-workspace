@@ -203,7 +203,7 @@ Tanggal: 30 Desember 2026 WITA. Status: dipakai; diuji lokal, CI, dan preview.
 
 **UI.** Tombol berasal dari `allowed_actions`, dan drag papan memanggil aksi yang sama. Kartu baru berpindah setelah server menyetujui. Filter tersimpan di URL. Saat konflik, isian pengguna dipertahankan dan nilai server ditampilkan di sampingnya. Drag memakai fitur bawaan browser tanpa dependency; di layar sentuh tersedia tombol.
 
-**Ditunda.** Kolom reviewer dan requires_review sudah ada di schema, tetapi belum dibuka API sampai M3, termasuk Reopen. Inbox penugasan sudah ditulis; halamannya hadir di M6.
+**Ditunda.** Kolom reviewer dan requires_review sudah ada di schema, tetapi belum dibuka API sampai M3, termasuk Reopen (lihat ADR-016). Inbox penugasan sudah ditulis; halamannya hadir di M6.
 
 ## ADR-015 — File pekerjaan di Google Drive pemilik
 
@@ -228,3 +228,17 @@ Tanggal: 31 Desember 2026 WITA. Status: dipilih; jalur unggah dan putar terbukti
 `files.generateIds`, `about.get`, dan `Range` dengan `alt=media` bekerja memakai `drive.file`. Mengambil empat potongan sekaligus tidak lebih cepat pada koneksi ini.
 
 **Belum terbukti.** Masa berlaku refresh token Personal mode lebih dari 7 hari; Safari di iPhone, dilewati atas permintaan pemilik; pemakaian transfer paket Vercel, karena setiap tontonan melewati Vercel sebesar data yang diputar.
+
+## ADR-016 — Tipe tugas, review, dan pembersihan file
+
+Tanggal: 31 Desember 2026 WITA. Status: dipakai.
+
+**Review wajib dihitung, bukan disimpan.** Kewajiban berasal dari tipe tugas dan role PIC saat aksi dilakukan. Kolom `requires_review` dihapus agar tidak ada sakelar yang bisa berbeda dari aturan. Akibatnya, mengganti PIC atau role langsung mengubah jalur selesai. Constraint database tidak dapat memeriksa aturan ini; service yang menegakkannya di dalam transaksi.
+
+**Putaran final.** Trigger database menolak perubahan atau penghapusan putaran yang sudah diputuskan. Catatan revisi dan alasan batal disimpan di putaran, bukan sebagai komentar, sehingga aturan edit/hapus komentar tidak dapat mengubah keputusan.
+
+**Tiga penanda file.** `removed_at` untuk file yang dihapus atau diganti dan tidak tampil lagi; `expired_at` untuk video yang kedaluwarsa tetapi namanya tetap tampil; `purged_at` setelah file benar-benar hilang dari Drive. Google tidak pernah dipanggil di dalam transaksi database.
+
+**Pembersihan.** Vercel Cron memanggil API sekali sehari sekitar 03.00 WITA, batas paket Hobby. Satu panggilan memproses paling banyak 100 file dan berhenti pada batas waktu request; sisanya menyusul hari berikutnya. Cron hanya berjalan di production; di preview endpoint dipanggil manual.
+
+**Batas yang diketahui.** Staff masih dapat memilih tipe Lainnya untuk pekerjaan yang sebenarnya konten. File yang dihapus tetap memakai ruang Drive sampai pembersihan berikutnya. File di Drive tidak termasuk backup database.

@@ -28,17 +28,18 @@ type upload struct {
 	Media string `json:"media_type"`
 }
 
+func driveEnv(values map[string]string, address string) {
+	cfg := drivetest.Config(address)
+	values["DRIVE_CLIENT_ID"], values["DRIVE_CLIENT_SECRET"] = cfg.ClientID, cfg.ClientSecret
+	values["DRIVE_REFRESH_TOKEN"], values["DRIVE_FOLDER_ID"], values["DRIVE_BASE_URL"] = cfg.RefreshToken, cfg.FolderID, address
+}
+
 func newFileHarness(t *testing.T) (*harness, *drivetest.Server) {
 	t.Helper()
 	fake := drivetest.New()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
-	h := newHarness(t, func(values map[string]string) {
-		cfg := drivetest.Config(server.URL)
-		values["DRIVE_CLIENT_ID"], values["DRIVE_CLIENT_SECRET"] = cfg.ClientID, cfg.ClientSecret
-		values["DRIVE_REFRESH_TOKEN"], values["DRIVE_FOLDER_ID"], values["DRIVE_BASE_URL"] = cfg.RefreshToken, cfg.FolderID, server.URL
-	})
-	return h, fake
+	return newHarness(t, func(values map[string]string) { driveEnv(values, server.URL) }), fake
 }
 
 func (c *client) startFile(taskID, name string, size int) reply {
@@ -84,14 +85,14 @@ func driveID(t *testing.T, h *harness, fileID string) string {
 	return testutil.Scalar(t, h.owner, `SELECT drive_id FROM task_files WHERE id = '`+fileID+`'`)
 }
 
-func (h *harness) purge(server string) (int, error) {
+func (h *harness) purge(server string, limit int) (int, error) {
 	h.t.Helper()
 	pool, err := db.OpenPool(h.t.Context(), h.url)
 	if err != nil {
 		h.t.Fatal(err)
 	}
 	defer pool.Close()
-	return tasks.NewService(pool, nil, drive.New(drivetest.Config(server), http.DefaultClient), h.origin).PurgeFiles(h.t.Context(), 50)
+	return tasks.NewService(pool, nil, drive.New(drivetest.Config(server), http.DefaultClient), h.origin).PurgeFiles(h.t.Context(), limit)
 }
 
 func TestUploadLifecycle(t *testing.T) {
@@ -339,6 +340,57 @@ func TestTenFileLimit(t *testing.T) {
 	alvin.startFile(task.ID, "z.pdf", 5).want(t, 422, "VALIDATION_FAILED")
 }
 
+func TestPurgeIsBoundedAndConcurrent(t *testing.T) {
+	t.Parallel()
+	h, fake := newFileHarness(t)
+	server := httptest.NewServer(fake)
+	defer server.Close()
+	sultan, sultanID := signedIn(h, "sultan", "supervisor")
+	task := sultan.newTask(sultanID, `,"kind":"flyer"`)
+	for range 5 {
+		task = sultan.attach(task.ID, "a.png", png)
+		task = sultan.removeFile(task, task.Files[0].ID).want(t, 200, "").task(t)
+	}
+	if n, err := h.purge(server.URL, 2); err != nil || n != 2 {
+		t.Fatalf("batas 2: %d %v", n, err)
+	}
+	var wait sync.WaitGroup
+	for range 2 {
+		wait.Go(func() {
+			if _, err := h.purge(server.URL, 100); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wait.Wait()
+	if got := count(t, h, "task_files WHERE purged_at IS NULL"); got != "0" {
+		t.Fatal(got)
+	}
+}
+
+func TestCronFilesNeedsSecret(t *testing.T) {
+	t.Parallel()
+	const secret, path = "synthetic-cron-secret-0123456789abcdef", "/internal/cron/files"
+	fake := drivetest.New()
+	server := httptest.NewServer(fake)
+	defer server.Close()
+	h := newHarness(t, func(values map[string]string) { driveEnv(values, server.URL); values["CRON_SECRET"] = secret })
+	sultan, sultanID := signedIn(h, "sultan", "supervisor")
+	task := sultan.attach(sultan.newTask(sultanID, `,"kind":"flyer"`).ID, "a.png", png)
+	sultan.removeFile(task, task.Files[0].ID).want(t, 200, "")
+	scheduler := &client{h: h}
+	for _, wrong := range []string{"", "Bearer ", "Bearer salah", secret} {
+		scheduler.do("GET", path, "", "Authorization", wrong).want(t, 401, "SESSION_INVALID")
+	}
+	sultan.do("GET", path, "").want(t, 401, "SESSION_INVALID")
+	if out := scheduler.do("GET", path, "", "Authorization", "Bearer "+secret).want(t, 200, ""); !strings.Contains(out.body, `"purged":1`) || !strings.Contains(out.header.Get("Cache-Control"), "no-store") {
+		t.Fatal(out.body, out.header)
+	}
+	// Tanpa CRON_SECRET endpoint selalu tertutup.
+	closed := &client{h: newHarness(t)}
+	closed.do("GET", path, "", "Authorization", "Bearer ").want(t, 401, "SESSION_INVALID")
+}
+
 func TestPurgeFiles(t *testing.T) {
 	t.Parallel()
 	h, fake := newFileHarness(t)
@@ -370,14 +422,14 @@ func TestPurgeFiles(t *testing.T) {
 	testutil.Exec(t, h.owner, `UPDATE task_files SET created_at = now() - interval '25 hours' WHERE id = $1`, stale.ID)
 
 	fake.Fail(500)
-	if n, err := h.purge(server.URL); err == nil || n != 0 {
+	if n, err := h.purge(server.URL, 100); err == nil || n != 0 {
 		t.Fatalf("Drive gagal tetapi purge = %d, %v", n, err)
 	}
 	fake.Fail(0)
-	if n, err := h.purge(server.URL); err != nil || n != 4 {
+	if n, err := h.purge(server.URL, 100); err != nil || n != 4 {
 		t.Fatalf("purge = %d, %v", n, err)
 	}
-	if n, err := h.purge(server.URL); err != nil || n != 0 {
+	if n, err := h.purge(server.URL, 100); err != nil || n != 0 {
 		t.Fatalf("purge kedua = %d, %v", n, err)
 	}
 	for id, want := range map[string]bool{oldDrive: false, archivedDrive: false, deletedDrive: false, staleDrive: false,

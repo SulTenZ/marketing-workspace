@@ -1161,6 +1161,35 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         default: { $ref: '#/components/responses/ServerError' }
+  /internal/cron/files:
+    get:
+      tags: [files]
+      operationId: purgeFiles
+      summary: Pembersihan file harian, dipanggil penjadwal
+      description: >-
+        Menghapus dari penyimpanan paling banyak 100 file: video yang tugasnya selesai atau
+        diarsipkan lebih dari 7 hari, unggahan yang ditinggalkan lebih dari 24 jam, dan file yang
+        dihapus pengguna. Aman dipanggil ulang; kegagalan dicoba lagi pada panggilan berikutnya.
+      security:
+        - CronSecret: []
+      responses:
+        '200':
+          description: Jumlah file yang dihapus
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required: [purged]
+                    properties:
+                      purged: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/ServerError' }
   /healthz:
     servers:
       - url: /
@@ -1200,6 +1229,9 @@ components:
       name: X-CSRF-Token
       description: Nilai csrf_token dari login, auth/me, atau change-password.
     MonitoringToken:
+      type: http
+      scheme: bearer
+    CronSecret:
       type: http
       scheme: bearer
   parameters:

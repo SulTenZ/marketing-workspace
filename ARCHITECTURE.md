@@ -174,7 +174,7 @@ HTTP 409 mempertahankan draft dan menawarkan pemuatan versi terbaru untuk diband
 |---|---|
 | `auth` | Login, session, CSRF, password verification, middleware identitas |
 | `users` | Akun/role/status, profil, pengaturan, guard Supervisor terakhir |
-| `tasks` | Task, checklist, links, komentar, permissions, state machine, review rounds |
+| `tasks` | Task, checklist, file, komentar, permissions, state machine, review rounds |
 | `events` | Event, kalender read projection, linked-task summary, reminder generation |
 | `notifications` | Inbox, preferensi, subscription, reminder dispatch, push delivery |
 | `platform/db` | Pool, transaction plumbing, query executor dasar |
@@ -240,7 +240,7 @@ stateDiagram-v2
     [*] --> ToDo: Create
     ToDo --> InProgress: Start
     InProgress --> ToDo: Return + reason
-    InProgress --> Done: Complete, review OFF
+    InProgress --> Done: Complete, tidak wajib review
     InProgress --> Review: Request review
     Review --> Done: Approve
     Review --> InProgress: Changes / cancel
@@ -249,17 +249,25 @@ stateDiagram-v2
 
 Status database hanya `todo`, `in_progress`, `review`, `done`. Overdue dihitung dari deadline; archive adalah flag. Tidak ada generic PATCH status. Complete dan submit review hanya dari In Progress, oleh PIC, dengan checklist selesai jika ada.
 
-`requires_review=false` adalah default dan tetap mengizinkan review sukarela. Direct completion mengisi `completed_by=PIC`, waktu server, method `direct`. Approval mengisi `completed_by=reviewer`, method `review-approved`. Reviewer dapat Staff atau Supervisor, tetapi harus aktif dan berbeda dari PIC/pengaju. Supervisor tidak memiliki force approve atau hak menyamar.
+Konten/Flyer dengan PIC Staff wajib disetujui Supervisor aktif; pekerjaan lain boleh langsung selesai atau direview sukarela. Service menghitungnya dari `kind` dan role PIC pada setiap aksi; tidak ada kolom sakelar. Direct completion mengisi `completed_by=PIC`, waktu server, method `direct`. Approval mengisi `completed_by=reviewer`, method `review-approved`. Pada review sukarela reviewer dapat Staff atau Supervisor, tetapi harus aktif dan berbeda dari PIC/pengaju. Supervisor tidak memiliki force approve atau hak menyamar.
 
 Request review membuat round baru dengan snapshot content_revision; partial unique index membatasi satu pending round per task. Saat Review, perubahan substantif diblokir sampai cancel; saat Done, harus reopen. Approve/Request Changes memvalidasi review_id, reviewer, snapshot, task version, dan pending status dalam transaksi. Lock task dahulu lalu round. Approve-versus-cancel hanya menghasilkan satu keputusan committed; request lain menerima conflict.
 
-Request Changes menyimpan komentar wajib dan keputusan dalam transaksi lalu kembali In Progress. Cancel/reopen membutuhkan alasan. Reopen membersihkan completion pada task terkini, mempertahankan history dan round final. Resubmit selalu round baru. Arsip saat Review ditolak; restore mempertahankan status sebelumnya.
+Request Changes menyimpan catatan wajib dan keputusan pada round dalam transaksi lalu kembali In Progress. Cancel/reopen membutuhkan alasan. Reopen membersihkan completion pada task terkini, mempertahankan history dan round final. Resubmit selalu round baru. Arsip saat Review ditolak; restore mempertahankan status sebelumnya.
 
 Authorization operasional menggunakan fungsi policy domain yang sama untuk allowed_actions dan mutasi, tetapi mutasi tetap menghitung ulang dengan state terkunci. Hak baca seluruh tim tidak memberi hak edit. Administrative override memakai actor asli dan alasan; tidak memintas state machine atau self-approval guard.
 
+## File hasil kerja
+
+Byte file tidak pernah tersimpan di PostgreSQL maupun Vercel. `internal/drive` adalah satu-satunya kode yang berbicara dengan Google Drive; `internal/tasks/files.go` memiliki izin, batas, dan masa simpannya.
+
+- **Kirim.** API memeriksa hak, tipe, ukuran, dan sisa ruang, lalu membuat sesi unggah Drive. Browser mengirim potongan 8 MiB langsung ke Google. Saat finish, API memeriksa ukuran dan isi awal file sebelum statusnya `ready`.
+- **Lihat.** Route web `/files/<task>/<file>` meminta potongan maksimal 4 MiB dari API dan menyambungnya menjadi satu respons. Sesi diperiksa pada setiap potongan. CSP `connect-src` hanya mengizinkan origin sendiri dan origin unggah.
+- **Hapus.** Mutasi hanya menandai `removed_at` atau `expired_at`. Cron harian GET `/api/v1/internal/cron/files` menghapus dari Drive di luar transaksi lalu mengisi `purged_at`, sehingga kegagalan atau panggilan ganda aman diulang.
+
 ## Data dan migration boundary
 
-Schema rinci mengikuti PRD §13; dokumen ini tidak membuat schema alternatif. Entitas utama: users/sessions; tasks dengan checklist/comments/links/reviews/activity; calendar_events/event_reminders; notifications/preferences/subscriptions/deliveries; audit_logs/auth_rate_limits/workspace_settings.
+Schema rinci mengikuti PRD §13; dokumen ini tidak membuat schema alternatif. Entitas utama: users/sessions; tasks dengan checklist/comments/files/reviews/activity; calendar_events/event_reminders; notifications/preferences/subscriptions/deliveries; audit_logs/auth_rate_limits/workspace_settings.
 
 FK user dipertahankan, akun dinonaktifkan, task/event diarsipkan. Audit append-only; runtime role tidak memiliki hak mengubah/menghapus audit. Review round final dilindungi dari perubahan. Database CHECK menjaga bentuk completion, deadline union, dan all-day/timed union; service menangani invariant lintas tabel dalam transaksi.
 
@@ -267,7 +275,7 @@ Runtime memakai DATABASE_URL pooled dengan pool kecil reusable; default PRD MaxC
 
 Migration SQL bernomor, immutable setelah diterapkan; runner terpisah memakai lock. Gunakan expand → deploy backend → deploy web → contract pada release berikutnya. PostgreSQL integration tests membuktikan constraint, rollback, lock, dan concurrency; SQLite/mock saja tidak cukup. Retensi mengikuti default PRD yang masih perlu dikonfirmasi; jangan menghapus dedup history yang masih relevan.
 
-Ikuti staging schema PRD §13.5: completion CHECK dasar dan version/revision tersedia di M2; round serta FK komentar/notifikasi review di M3; event dan FK task/audit/notifikasi event di M4; reminder dan FK notifikasi reminder di M5. FK dibuat bersama kolom ketika tabel tujuannya tersedia, tanpa referensi bebas sementara. CHECK inbox task-only di M2 diperluas menjadi union task/event di M4. Uji upgrade antarmilestone dan rantai migration dari database kosong.
+Ikuti staging schema PRD §13.5: completion CHECK dasar dan version/revision tersedia di M2; round, file, tipe tugas, serta FK notifikasi review di M3; event dan FK task/audit/notifikasi event di M4; reminder dan FK notifikasi reminder di M5. FK dibuat bersama kolom ketika tabel tujuannya tersedia, tanpa referensi bebas sementara. CHECK inbox task-only di M2 diperluas menjadi union task/event di M4. Uji upgrade antarmilestone dan rantai migration dari database kosong.
 
 ## Kalender, WITA, dan Hijriyah
 
@@ -394,4 +402,4 @@ Test bernilai utama: direct versus reviewed completion, review dua arah/self-app
 - Reminder berbasis setTimeout browser, goroutine setelah response, backlog dikirim sekaligus, atau asumsi exactly-once push.
 - Menyalin deadline menjadi event baru, date-only menjadi UTC midnight, atau Hijriyah tanpa provenance.
 - Migration saat cold start/build web, preview memakai production, atau rollback app dianggap restore database.
-- Menambah analytics, upload, recurring items, broker, multi-tenancy, atau dependency besar tanpa scope dan keputusan yang mendukung.
+- Menambah analytics, recurring items, broker, multi-tenancy, atau dependency besar tanpa scope dan keputusan yang mendukung.

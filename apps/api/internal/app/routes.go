@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"unggulmart/marketing-workspace/apps/api/internal/auth"
+	"unggulmart/marketing-workspace/apps/api/internal/command"
 	"unggulmart/marketing-workspace/apps/api/internal/drive"
 	"unggulmart/marketing-workspace/apps/api/internal/platform/httpx"
 	"unggulmart/marketing-workspace/apps/api/internal/tasks"
@@ -16,6 +17,14 @@ import (
 )
 
 const base = "/api/v1"
+
+// purgeLimit membatasi file yang dihapus per panggilan cron; sisanya menyusul.
+const purgeLimit = 100
+
+// bearer menolak selalu bila secret tidak dikonfigurasi.
+func bearer(r *http.Request, secret string) bool {
+	return secret != "" && subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+secret)) == 1
+}
 
 func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 	sessions := auth.NewService(pool, auth.Options{
@@ -30,8 +39,7 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 		httpx.WriteData(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	router.Get("/readyz", func(w http.ResponseWriter, r *http.Request) {
-		want := "Bearer " + cfg.MonitoringToken
-		if cfg.MonitoringToken == "" || subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte(want)) != 1 {
+		if !bearer(r, cfg.MonitoringToken) {
 			httpx.WriteError(w, r, httpx.SessionInvalid)
 			return
 		}
@@ -56,11 +64,20 @@ func mount(router chi.Router, cfg Config, pool *pgxpool.Pool) {
 	if cfg.Drive.ClientID != "" {
 		store = drive.New(cfg.Drive, &http.Client{Timeout: 8 * time.Second})
 	}
+	work := tasks.NewService(pool, []byte(cfg.IdempotencySecret), store, cfg.AppOrigin)
+	router.Get(base+"/internal/cron/files", func(w http.ResponseWriter, r *http.Request) {
+		if !bearer(r, cfg.CronSecret) {
+			httpx.WriteError(w, r, httpx.SessionInvalid)
+			return
+		}
+		purged, err := work.PurgeFiles(r.Context(), purgeLimit)
+		command.Respond(w, r, http.StatusOK, map[string]int{"purged": purged}, err)
+	})
 	accounts := users.NewService(pool, sessions, []byte(cfg.IdempotencySecret))
 	router.Group(func(r chi.Router) {
 		r.Use(sessions.RequireSession, auth.RequireOwnPassword)
 		r.Get(base+"/users", accounts.HandleList)
-		tasks.NewService(pool, []byte(cfg.IdempotencySecret), store, cfg.AppOrigin).Mount(r, base)
+		work.Mount(r, base)
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireSupervisor)
 			r.Get(base+"/admin/users", accounts.HandleAdminList)

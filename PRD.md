@@ -16,7 +16,7 @@ Istilah **WAJIB** menunjukkan requirement penerimaan. **Default implementasi** a
 
 | Status keputusan | Isi |
 |---|---|
-| Ditetapkan oleh prompt | Stack, dua role, seluruh pekerjaan dapat dilihat tim, review dua arah, review opsional, Requires Review default OFF, empat status task, kalender ganda, WITA, PWA, push, dua Vercel Projects, dan seluruh non-goals |
+| Ditetapkan oleh prompt | Stack, dua role, seluruh pekerjaan dapat dilihat tim, review dua arah, review wajib untuk Konten/Flyer milik Staff dan sukarela untuk pekerjaan lain (§16.1), empat status task, kalender ganda, WITA, PWA, push, dua Vercel Projects, dan seluruh non-goals |
 | Default implementasi | Satu PIC dan satu reviewer per task; satu PIC per event; arsip sebagai penghapusan; reminder pukul 09.00 WITA; polling saat aplikasi aktif; detail kebijakan edit, sesi, retry, dan retensi dalam dokumen |
 | Harus diverifikasi | Routing Go/Chi di Vercel, cookie melalui proxy, paket hosting komersial dan budget, kompatibilitas versi dependency, sumber kalender Hijriyah Indonesia, serta dukungan push perangkat aktual |
 
@@ -45,7 +45,7 @@ Approval wajib untuk semua pekerjaan akan membebani tim kecil. Sebaliknya, task 
 
 ### 3.1 Scope rilis awal
 
-Authentication, akun dan role, dashboard aktivitas, task list dan Kanban, checklist, komentar, link hasil kerja, direct completion, optional review, activity history, kalender bulanan/mingguan, event besar/kecil, tanggal Hijriyah sekunder, reminder terjadwal, notification center, dan PWA dengan Web Push.
+Authentication, akun dan role, dashboard aktivitas, task list dan Kanban, checklist, komentar, file hasil kerja, direct completion, review, activity history, kalender bulanan/mingguan, event besar/kecil, tanggal Hijriyah sekunder, reminder terjadwal, notification center, dan PWA dengan Web Push.
 
 Satu workspace internal. Semua pengguna aktif dapat melihat seluruh pekerjaan tim. Tidak ada private task, multi-tenant workspace, atau pembatasan berdasarkan cabang.
 
@@ -55,7 +55,7 @@ Sales/Product Analytics; Campaign Analytics; CRM/Loyalty Analytics; Basket Analy
 
 Task berjudul “Analisis penjualan Oktober” boleh dibuat, tetapi aplikasi tidak mengimpor, menghitung, atau memvisualisasikan data penjualannya.
 
-Default pembatasan tambahan untuk menjaga scope: tidak ada upload file, recurring event, recurring task, subtasks bertingkat, dependency antar-task, multi-reviewer, email notification, chat, dan real-time WebSocket. Hasil pekerjaan ditautkan menggunakan URL. Penambahan fitur tersebut membutuhkan revisi PRD.
+Default pembatasan tambahan untuk menjaga scope: tidak ada recurring event, recurring task, subtasks bertingkat, dependency antar-task, multi-reviewer, email notification, chat, dan real-time WebSocket. Hasil pekerjaan berupa file sesuai tipe tugas (§6.3), bukan link. Penambahan fitur tersebut membutuhkan revisi PRD.
 
 ## 4. User Personas
 
@@ -79,9 +79,10 @@ C = creator; P = PIC; R = reviewer yang ditunjuk pada review aktif; A = Supervis
 | Lihat task/event/riwayat tim | Ya | Ya | Ya | Ya | Ya |
 | Buat task/event dan pilih PIC aktif | Ya | Ya | Ya | Ya | Ya |
 | Komentar pada task belum diarsipkan | Ya | Ya | Ya | Ya | Ya |
-| Edit judul, deskripsi, deadline, priority, checklist, links | Tidak | Ya* | Ya* | Tidak | Ya* |
+| Edit judul, deskripsi, deadline, priority, checklist, file | Tidak | Ya* | Ya* | Tidak | Ya* |
 | Ganti PIC, reviewer terpilih, related event | Tidak | Ya* | Ya* | Tidak | Ya* |
-| Ubah Requires Review | Tidak | Ya* | Hanya jika juga C | Tidak | Ya* |
+| Ganti tipe tugas | Tidak | Ya* | Ya* | Tidak | Ya* |
+| Ubah/hapus komentar sendiri | Penulis | Penulis | Penulis | Penulis | Hapus komentar siapa pun |
 | Start / return to To Do / direct completion | Tidak | Hanya jika juga P | Ya* | Tidak | Tidak; reassign dahulu |
 | Request Review | Tidak | Hanya jika juga P | Ya* | Tidak | Tidak; reassign dahulu |
 | Approve / Request Changes | Tidak | Hanya jika juga R | Tidak | Ya* | Tidak dapat menyamar sebagai R |
@@ -94,7 +95,7 @@ C = creator; P = PIC; R = reviewer yang ditunjuk pada review aktif; A = Supervis
 
 `*` Tunduk pada state machine. Saat Review, perubahan substantif diblokir sampai review dibatalkan. Saat Done, perubahan substantif memerlukan reopen. Komentar tetap boleh. Arsip tidak menghapus sejarah dan tidak memintas review.
 
-Default komentar bersifat append-only; koreksi dilakukan dengan komentar baru agar riwayat sederhana dan dapat ditelusuri. Tidak ada edit/hapus komentar oleh pengguna. Password reset dan pembatasan akun tidak boleh digunakan untuk menyamar sebagai pengguna lain.
+Penulis dapat mengubah dan menghapus komentarnya sendiri; Supervisor dapat menghapus komentar siapa pun, tetapi tidak mengubah tulisan orang lain. Komentar yang diubah berlabel “diedit”. Riwayat mencatat pelaku dan waktu tanpa menyimpan isi lama. Catatan keputusan review tidak dapat diubah atau dihapus. Password reset dan pembatasan akun tidak boleh digunakan untuk menyamar sebagai pengguna lain.
 
 ### 5.2 Invariant izin
 
@@ -103,7 +104,8 @@ Default komentar bersifat append-only; koreksi dilakukan dengan komentar baru ag
 - Pengubahan role/deaktivasi tidak boleh menghilangkan Supervisor aktif terakhir; validasi dilakukan dengan penguncian transaksi, bukan hitung terpisah tanpa lock.
 - Administrative override mendukung koreksi metadata, reassign, cancel review, reopen, archive/restore; selalu mencatat alasan, aktor asli, dan sebelum/sesudah. Tidak ada `force approve` atau pemalsuan completion method.
 - Tidak ada `PATCH status=done` generik. Status hanya berubah lewat endpoint aksi tervalidasi.
-- Perubahan Requires Review ON → OFF wajib alasan dan audit; hanya creator atau admin. Ini perubahan kebijakan eksplisit, bukan tombol penyelesaian untuk PIC lain.
+- Review wajib tidak dapat dimatikan per task. Mengganti tipe Konten/Flyer menjadi tipe lain hanya boleh dilakukan Supervisor, dan tipe hanya dapat diganti saat task belum punya file.
+- Unggah file hanya oleh creator atau PIC. Supervisor lain dapat menghapus file dengan alasan.
 
 ## 6. Functional Requirements
 
@@ -112,10 +114,11 @@ Default komentar bersifat append-only; koreksi dilakukan dengan komentar baru ag
 | FR-AUTH-01 | Login username/email + password, logout, sesi aman | Tanpa registrasi publik; logout mencabut sesi server |
 | FR-USER-01 | Supervisor membuat/mengubah akun, role, status aktif, reset password | Akun awal melalui bootstrap aman; riwayat tidak hilang saat nonaktif |
 | FR-DASH-01 | Dashboard kerja pribadi/tim | Kartu dan daftar mengikuti definisi filter di bawah |
-| FR-TASK-01 | CRUD task melalui create/read/update/archive | PIC wajib, reviewer opsional, Requires Review OFF |
-| FR-TASK-02 | List/Kanban, pencarian, filter, checklist, komentar, link | Data kedua view berasal dari sumber sama |
-| FR-TASK-03 | Direct completion | Hanya In Progress dan Requires Review OFF; dicatat `direct` |
-| FR-REVIEW-01 | Review opsional dua arah | Approve/Request Changes oleh reviewer aktif yang sah |
+| FR-TASK-01 | CRUD task melalui create/read/update/archive | PIC wajib; tipe Konten, Flyer, Dokumen, atau Lainnya |
+| FR-TASK-02 | List/Kanban, pencarian, filter, checklist, komentar, file | Data kedua view berasal dari sumber sama |
+| FR-TASK-03 | Direct completion | Hanya In Progress dan tidak wajib review; dicatat `direct` |
+| FR-FILE-01 | File hasil kerja: unggah, lihat, unduh, hapus | Tipe dan ukuran sesuai §6.3; tersimpan privat; video dihapus otomatis |
+| FR-REVIEW-01 | Review dua arah, wajib atau sukarela | Approve/Request Changes oleh reviewer aktif yang sah |
 | FR-REVIEW-02 | Cancel, revisi, resubmit, reopen, pergantian reviewer | Tidak ada approval terhadap hasil kerja yang sudah berubah |
 | FR-CAL-01 | Kalender bulanan/mingguan | Event dan deadline task tanpa duplikasi record |
 | FR-EVENT-01 | Event kecil/besar, PIC, kategori, lokasi, linked tasks | Default reminder sesuai skala, dapat diubah/dinonaktifkan |
@@ -139,21 +142,32 @@ Default komentar bersifat append-only; koreksi dilakukan dengan komentar baru ag
 
 ### 6.2 Batas input dan perilaku dasar
 
-Judul 1–160 karakter; deskripsi maksimal 20.000; komentar/alasan maksimal 5.000; checklist 100 item/task, label 500; link 20/task, URL maksimal 2.048; reminder maksimal 10/event. Spasi saja ditolak. Validasi karakter memakai Unicode, validasi ukuran request maksimal 256 KiB.
+Judul 1–160 karakter; deskripsi maksimal 20.000; komentar/alasan maksimal 5.000; checklist 100 item/task, label 500; file mengikuti §6.3; reminder maksimal 10/event. Spasi saja ditolak. Validasi karakter memakai Unicode, validasi ukuran request maksimal 256 KiB.
 
-Task: PIC wajib satu pengguna aktif; default PIC pembuat; priority `medium`; status `todo`; due date opsional; related event maksimal satu. Deskripsi berupa teks biasa dengan line breaks, tanpa HTML. Link hanya `https`/`http`, dibuka dengan `noopener noreferrer`; backend tidak mengambil preview URL.
+Task: PIC wajib satu pengguna aktif; default PIC pembuat; priority `medium`; status `todo`; due date opsional; related event maksimal satu. Deskripsi berupa teks biasa dengan line breaks, tanpa HTML.
 
 Event: judul, deskripsi opsional, kategori, skala, waktu/tanggal, PIC wajib satu; default creator sebagai PIC; lokasi opsional maksimal 500 karakter. Kategori event: `event`, `promo`, `content`, `meeting`, `general`. `task` hanya kategori proyeksi deadline, bukan pilihan pembuatan event.
+
+### 6.3 Tipe tugas dan file
+
+| Tipe | File yang diterima | Batas |
+|---|---|---|
+| Konten | MP4, MOV | 1 video, maksimal 1 GB |
+| Flyer | PNG, JPG, WebP | 10 file, masing-masing 25 MB |
+| Dokumen | XLSX, DOCX, PDF, PNG, JPG, WebP | 10 file, masing-masing 25 MB |
+| Lainnya | Tidak ada | — |
+
+File disimpan privat di Google Drive milik pemilik produk. Video adalah bahan preview, bukan arsip: dihapus 7 hari setelah task Selesai atau diarsipkan, kecuali task dibuka kembali sebelumnya. Video lama dihapus setelah penggantinya berhasil diunggah. Gambar dan dokumen disimpan sampai dihapus. Nama file, riwayat, dan keputusan tetap ada. Jika penyimpanan terganggu, hanya bagian file yang tidak tersedia.
 
 ## 7. User Stories & Acceptance Criteria
 
 | ID | User story | Acceptance criteria yang dapat diuji |
 |---|---|---|
 | US-01 | Sebagai pengguna, saya login aman | Kredensial valid membuat cookie HttpOnly; salah memberi pesan generik; endpoint privat tanpa sesi menghasilkan 401; logout membuat cookie lama tidak berlaku |
-| US-02 | Sebagai Alvin, saya membuat task untuk Sultan | Task memiliki creator Alvin, PIC Sultan, status To Do, review OFF; Sultan menerima tepat satu notifikasi inbox |
+| US-02 | Sebagai Alvin, saya membuat task untuk Sultan | Task memiliki creator Alvin, PIC Sultan, status To Do; Sultan menerima tepat satu notifikasi inbox |
 | US-03 | Sebagai PIC, saya menyelesaikan pekerjaan rutin | Start lalu Mark as Done menghasilkan Done, completed_by PIC, timestamp server, method direct, dan activity log |
-| US-04 | Sebagai PIC, saya meminta review opsional | Requires Review OFF tetap boleh Request Review; reviewer non-PIC dipilih; task menjadi Review dan direct completion ditolak selama review pending |
-| US-05 | Sebagai creator, saya mewajibkan review | ON membutuhkan reviewer valid; direct completion ditolak 409; hanya approval review aktif menghasilkan Done |
+| US-04 | Sebagai PIC, saya meminta review sukarela | Dokumen, Lainnya, dan Konten/Flyer milik Supervisor boleh direview; reviewer non-PIC dipilih; task menjadi Review dan direct completion ditolak selama review pending |
+| US-05 | Sebagai Supervisor, saya menyetujui Konten/Flyer milik Staff sebelum terbit | Direct completion ditolak 409; reviewer harus Supervisor aktif; hanya approval review aktif menghasilkan Done |
 | US-06 | Sebagai Alvin, saya mereview task Sultan | Alvin dapat Approve jika ditunjuk; jabatan Staff tidak menghalangi; Sultan tidak dapat approve task sendiri |
 | US-07 | Sebagai reviewer, saya meminta revisi | Komentar kosong ditolak 422; komentar valid menutup putaran review sebagai changes_requested dan task kembali In Progress |
 | US-08 | Sebagai PIC, saya revisi dan meminta review ulang | Putaran baru dibuat; keputusan putaran lama tetap terlihat; approval menggunakan ID putaran lama ditolak |
@@ -172,7 +186,7 @@ Event: judul, deskripsi opsional, kategori, skala, waktu/tanggal, PIC wajib satu
 
 ### 8.1 Direct completion
 
-Alvin membuat “Distribusi flyer” → PIC Alvin → Requires Review OFF → Mulai → checklist/link opsional diperbarui → Tandai Selesai → Done dengan method direct. Sultan menjalankan alur identik untuk task “Analisis penjualan”. Tidak ada permintaan approval tersembunyi.
+Alvin membuat “Distribusi flyer” → PIC Alvin, tipe Lainnya → Mulai → checklist opsional diperbarui → Tandai Selesai → Done dengan method direct. Sultan menjalankan alur identik untuk task “Analisis penjualan”. Tidak ada permintaan approval tersembunyi.
 
 ### 8.2 Review dua arah
 
@@ -206,7 +220,7 @@ Pengguna membuka task dari push → jika belum login, tampil login → redirect 
 
 Desktop memakai sidebar; mobile memakai navigasi ringkas Dashboard, Tugas, Kalender, Notifikasi, serta menu lainnya. Modal/drawer harus punya URL detail dan tombol kembali yang konsisten. Light mode; aksen warna status tidak menjadi satu-satunya pembeda. Teks status: Belum Dimulai, Dikerjakan, Menunggu Review, Selesai. Priority: Rendah, Sedang, Tinggi.
 
-Task detail menunjukkan creator, PIC, reviewer, review wajib/tidak, deadline WITA, checklist, links, komentar, history dan tombol yang sesuai izin. Tombol **Tandai Selesai** berbeda dari **Minta Review**; reviewer melihat **Setujui** dan **Minta Revisi**. Backend mengembalikan `allowed_actions` untuk UX; keputusan akhir tetap dihitung ulang pada mutasi.
+Task detail menunjukkan creator, PIC, reviewer, review wajib/tidak, deadline WITA, checklist, file, komentar, history dan tombol yang sesuai izin. Tombol **Tandai Selesai** berbeda dari **Minta Review**; reviewer melihat **Setujui** dan **Minta Revisi**. Backend mengembalikan `allowed_actions` untuk UX; keputusan akhir tetap dihitung ulang pada mutasi.
 
 Saat drag Kanban, hanya transisi sah diproses. Memindahkan ke Review membuka pemilih reviewer; Done memakai aksi direct atau approve sesuai peran. Jika tidak sah, kartu kembali dan pesan menjelaskan penyebab. Sediakan menu/tombol keyboard sebagai alternatif drag-and-drop.
 
@@ -283,7 +297,7 @@ Nama folder dalam kurung kurawal menjelaskan direktori yang berbeda, bukan nama 
 |---|---|---|
 | auth | Login, sesi, CSRF, password, middleware identitas | users repository, DB, clock |
 | users | Role, status aktif, profile, settings, last-supervisor guard | DB, auth revocation, audit |
-| tasks | CRUD, permission resource, state machine, review, checklist, comments, links | DB, events lookup, notifications writer, audit |
+| tasks | CRUD, permission resource, state machine, review, checklist, comments, files | DB, Google Drive, events lookup, notifications writer, audit |
 | events | Event, kalender projection, linked-task summary, reminder generation | DB, task query, notifications writer, audit |
 | notifications | Inbox, preferences, subscriptions, due reminders orchestration, push dispatcher | DB, Web Push transport, clock |
 
@@ -307,18 +321,18 @@ FK ke pengguna memakai `ON DELETE RESTRICT`; akun dinonaktifkan, tidak hard dele
 |---|---|
 | `users` | id PK; username text NOT NULL; email text nullable; display_name; password_hash; role CHECK supervisor/staff; is_active bool; must_change_password bool; version; timestamps. UNIQUE lower(username), UNIQUE lower(email) WHERE email IS NOT NULL. Username tidak boleh mengandung `@`, sehingga identifier email tidak ambigu |
 | `sessions` | id PK; user_id FK; token_hash bytea UNIQUE; csrf_token_hash bytea; created_at; last_seen_at; expires_at; idle_expires_at; revoked_at. Jangan menyimpan token sesi plaintext |
-| `tasks` | id PK; number UNIQUE; title; description; creator_id FK; assignee_id FK NOT NULL; reviewer_id FK nullable; status CHECK todo/in_progress/review/done; priority CHECK low/medium/high; requires_review bool DEFAULT false; due_date date nullable; due_at timestamptz nullable; event_id FK nullable; content_revision bigint DEFAULT 1; review_sequence int DEFAULT 0; completed_at; completed_by FK; completion_method CHECK direct/review-approved nullable; version; archive fields; timestamps |
+| `tasks` | id PK; number UNIQUE; title; description; creator_id FK; assignee_id FK NOT NULL; reviewer_id FK nullable; status CHECK todo/in_progress/review/done; priority CHECK low/medium/high; kind CHECK content/flyer/document/other DEFAULT other; due_date date nullable; due_at timestamptz nullable; event_id FK nullable; content_revision bigint DEFAULT 1; review_sequence int DEFAULT 0; completed_at; completed_by FK; completion_method CHECK direct/review-approved nullable; version; archive fields; timestamps |
 | `task_checklist_items` | id PK; task_id FK; label; position int; is_checked bool; checked_by FK nullable; checked_at nullable; timestamps. Unique(task_id, position), reorder dalam transaksi |
-| `task_comments` | id PK; task_id FK; author_id FK; body NOT NULL; created_at; review_id FK nullable untuk komentar revisi. Tidak ada edit/hapus aplikasi |
+| `task_comments` | id PK; task_id FK; author_id FK; body NOT NULL; created_at; edited_at; deleted_at; deleted_by FK. Isi komentar yang dihapus dikosongkan |
 | `task_activity_logs` | id PK; task_id FK; actor_id FK; action text; before_data jsonb; after_data jsonb; reason nullable; request_id; operation_key uuid nullable; request_fingerprint bytea nullable; result_ref jsonb nullable; created_at. Append-only; unique(actor_id, operation_key) bila terisi |
 | `calendar_events` | id PK; title; description; category CHECK event/promo/content/meeting/general; scale CHECK large/small; creator_id FK; pic_id FK; location; is_all_day bool; start_date/end_date date nullable; starts_at/ends_at timestamptz nullable; reminder_revision bigint DEFAULT 1; version; archive fields; timestamps |
 | `event_reminders` | id PK; event_id FK; revision bigint; rule_key text; mode CHECK days_before/absolute; days_before int nullable; local_time time nullable; absolute_at timestamptz nullable; scheduled_at timestamptz NOT NULL; status CHECK pending/issued/cancelled/skipped; issued_at nullable; cancellation_reason; timestamps. UNIQUE(event_id, revision, rule_key) |
 | `notifications` | id PK; user_id FK; type CHECK task_assigned/review_requested/changes_requested/task_approved/event_reminder; actor_id FK nullable; task_id FK nullable; event_id FK nullable; review_id FK nullable; reminder_id FK nullable; dedupe_key text UNIQUE; title; body ringkas; read_at nullable; created_at. Tepat satu dari task_id/event_id terisi |
 | `push_subscriptions` | id PK; user_id FK; session_id FK; endpoint text; endpoint_hash bytea UNIQUE; p256dh; auth; device_label; is_active bool; last_success_at; disabled_at; timestamps. Kunci/enpoint diperlakukan rahasia |
 
-`tasks.due_date` dan `due_at` tidak boleh sama-sama terisi. `reviewer_id != assignee_id` jika reviewer ada. `requires_review=true` membutuhkan reviewer terpilih. Invariant lintas tabel seperti reviewer aktif dan review pending diperiksa service dalam transaksi; tidak memakai CHECK yang berisi subquery.
+`tasks.due_date` dan `due_at` tidak boleh sama-sama terisi. `reviewer_id != assignee_id` jika reviewer ada. Wajib review dihitung service dari `kind` dan role PIC, bukan kolom. Invariant lintas tabel seperti reviewer aktif dan review pending diperiksa service dalam transaksi; tidak memakai CHECK yang berisi subquery.
 
-CHECK completion: status Done mengharuskan completed_at, completed_by, completion_method terisi; status selain Done mengharuskan ketiganya NULL. `requires_review=true AND status=done` mengharuskan method `review-approved`. Approval juga wajib cocok dengan review round approved pada transaksi tersebut.
+CHECK completion: status Done mengharuskan completed_at, completed_by, completion_method terisi; status selain Done mengharuskan ketiganya NULL. Task yang wajib review hanya selesai dengan method `review-approved`; service menegakkannya. Approval juga wajib cocok dengan review round approved pada transaksi tersebut.
 
 Event all-day mengharuskan start_date dan end_date terisi, `end_date > start_date`, dan timestamps timed NULL. Event timed kebalikannya: starts_at/ends_at terisi, ends_at > starts_at, date fields NULL. Akhir all-day bersifat eksklusif.
 
@@ -326,15 +340,15 @@ Event all-day mengharuskan start_date dan end_date terisi, `end_date > start_dat
 
 | Tabel | Alasan dan kolom inti |
 |---|---|
-| `task_reviews` | Menyimpan setiap putaran review secara eksplisit: id PK, task_id FK, round int, requested_by FK, reviewer_id FK, submitted_content_revision, status CHECK pending/approved/changes_requested/cancelled, requested_at, decided_at, decided_by FK nullable, decision_comment_id FK nullable, cancellation_reason. UNIQUE(task_id, round); partial UNIQUE(task_id) WHERE status='pending' |
-| `task_links` | Relasi normalized link pekerjaan: id PK, task_id FK, label, url, added_by FK, timestamps; UNIQUE(task_id, url) |
+| `task_reviews` | Menyimpan setiap putaran review secara eksplisit: id PK, task_id FK, round int, requested_by FK, reviewer_id FK, content_revision, status CHECK pending/approved/changes_requested/cancelled, requested_at, decided_at, decided_by FK nullable, note berisi catatan revisi atau alasan pembatalan. UNIQUE(task_id, round); partial UNIQUE(task_id) WHERE status='pending' |
+| `task_files` | Catatan file di Google Drive: id PK, task_id FK, uploaded_by FK, name, media_type, size, drive_id UNIQUE, status CHECK pending/ready, created_at, ready_at, removed_at (dihapus/diganti), expired_at (video kedaluwarsa), purged_at (hilang dari Drive) |
 | `audit_logs` | Riwayat event dan admin yang bukan task: id PK, actor_id FK nullable untuk system job, event_id FK nullable, subject_user_id FK nullable, entity_type, action, before_data/after_data jsonb, reason, request_id, operation_key uuid nullable, request_fingerprint bytea nullable, result_ref jsonb nullable, created_at. Partial UNIQUE(actor_id, operation_key) bila terisi; rahasia selalu diredaksi |
 | `notification_preferences` | Satu baris per user_id PK/FK; push_enabled default false; boolean untuk lima trigger; timestamps. Inbox operasional tetap dibuat; preferensi hanya mengatur push |
 | `push_deliveries` | Retry per perangkat: id PK, notification_id FK, subscription_id FK, state CHECK pending/processing/sent/retry/failed/cancelled, attempts, next_attempt_at, lease_until, lease_token uuid, sent_at, last_error_code, timestamps; UNIQUE(notification_id, subscription_id) |
 | `auth_rate_limits` | Counter bersama antar-instance: bucket_hash PK, window_started_at, failures/count, blocked_until, expires_at. Identifier/IP disimpan hash berbasis secret, bukan plaintext; TTL cleanup |
 | `workspace_settings` | Singleton id CHECK id=1; default_reminder_time time DEFAULT 09:00; version; updated_by FK; timestamps. Tidak menjadi penyimpanan rahasia atau kalender timezone dinamis |
 
-Relasi sirkular task_comments.review_id dan task_reviews.decision_comment_id ditambahkan melalui ALTER FK setelah kedua tabel dibuat. Buat review sebelum komentar keputusan; isi pointer keputusan sesudah komentar dibuat, dalam transaksi yang sama.
+Catatan keputusan disimpan pada round, bukan sebagai komentar, sehingga tidak ada relasi sirkular dengan task_comments.
 
 ### 13.4 Index, transaksi, dan integritas
 
@@ -357,8 +371,8 @@ Schema §13.2–13.4 adalah target akhir, bukan satu migration lengkap pada M1/M
 | Milestone | Perubahan schema dan batas implementasi |
 |---|---|
 | M1 | Users, sessions, audit_logs, workspace_settings, auth_rate_limits. Audit administrasi belum memiliki event_id; kolom/FK tersebut ditambahkan pada M4. |
-| M2 | Tasks, checklist, comments, links, activity dan inbox awal. Completion CHECK yang mewajibkan metadata lengkap saat Done dan NULL pada status lain sudah berlaku; service hanya menyediakan jalur direct. Version/content_revision tersedia sejak task dibuat. Belum ada tasks.event_id, comments.review_id, maupun notifications.event_id/review_id/reminder_id. Inbox sementara mewajibkan task_id. Preferences/subscription/delivery dapat disiapkan sebatas kebutuhan writer, tanpa mengaktifkan fitur push M6. |
-| M3 | Task_reviews dan FK dua arah komentar/keputusan; tambahkan notifications.review_id. Partial unique pending round, final-round protection, dan validasi approved round melengkapi constraint completion dasar M2. |
+| M2 | Tasks, checklist, comments, activity dan inbox awal. Completion CHECK yang mewajibkan metadata lengkap saat Done dan NULL pada status lain sudah berlaku; service hanya menyediakan jalur direct. Version/content_revision tersedia sejak task dibuat. Belum ada tasks.event_id, comments.review_id, maupun notifications.event_id/review_id/reminder_id. Inbox sementara mewajibkan task_id. Preferences/subscription/delivery dapat disiapkan sebatas kebutuhan writer, tanpa mengaktifkan fitur push M6. |
+| M3 | Tasks.kind, task_reviews, task_files, dan kolom edit/hapus komentar; tambahkan notifications.review_id. Partial unique pending round, final-round protection, dan validasi approved round melengkapi constraint completion dasar M2. |
 | M4 | Calendar_events; tambahkan tasks.event_id, audit_logs.event_id, notifications.event_id beserta FK/index. Ganti CHECK inbox task-only menjadi tepat satu task_id/event_id. |
 | M5 | Event_reminders dan notifications.reminder_id beserta FK/index; generation, revision dan dedup diuji. |
 | M6 | Lengkapi schema preferences/subscriptions/deliveries yang belum diperlukan sebelumnya; implementasikan lifecycle dan transport push. |
@@ -410,17 +424,16 @@ Semua path berikut relatif terhadap base path, kecuali health dan cron. Semua `:
 | GET `/dashboard` | scope=mine/team → counts, events, reminders, activities | Semua |
 | GET `/activities` | cursor, limit → gabungan activity tim yang aman | Semua |
 | GET `/tasks` | scope,status,priority,assignee_id,reviewer_id,event_id,overdue,archived,q,due_from,due_to | Semua |
-| POST `/tasks` | title,description?,assignee_id,reviewer_id?,requires_review?,priority?,due_date?/due_at?,event_id? | Semua; state server todo |
-| GET `/tasks/:id` | → detail, version, completion, current_review, allowed_actions | Semua |
+| POST `/tasks` | title,description?,kind?,assignee_id,priority?,due_date?/due_at?,event_id? | Semua; state server todo |
+| GET `/tasks/:id` | → detail, version, completion, files, seluruh round review, allowed_actions | Semua |
 | PATCH `/tasks/:id` | metadata yang diizinkan + expected_version; reason bila perlu | C/P atau admin override |
 | POST `/tasks/:id/start` | expected_version | P; todo → in_progress |
 | POST `/tasks/:id/return-to-todo` | expected_version,reason | P; in_progress → todo |
 | POST `/tasks/:id/complete` | expected_version | P; direct only |
 | POST `/tasks/:id/request-review` | expected_version,reviewer_id | P; membuat round |
-| POST `/tasks/:id/cancel-review` | expected_version,review_id,reason | C/P/A |
+| POST `/tasks/:id/reviews/:review_id/cancel` | expected_version,reason | C/P/A |
 | POST `/tasks/:id/reviews/:review_id/approve` | expected_version | R round aktif |
 | POST `/tasks/:id/reviews/:review_id/request-changes` | expected_version,comment | R round aktif |
-| GET `/tasks/:id/reviews` | → seluruh round, keputusan, komentar | Semua |
 | POST `/tasks/:id/reopen` | expected_version,reason | C/P/A |
 | POST `/tasks/:id/archive` | expected_version,reason | C/P/A; bukan Review |
 | POST `/tasks/:id/restore` | expected_version,reason | C/P/A |
@@ -429,8 +442,11 @@ Semua path berikut relatif terhadap base path, kecuali health dan cron. Semua `:
 | PATCH `/tasks/:id/checklist/:item_id` | label?/is_checked?,expected_version | C/P, editable state |
 | DELETE `/tasks/:id/checklist/:item_id` | expected_version via If-Match | C/P, editable state |
 | PUT `/tasks/:id/checklist/order` | ordered_ids,expected_version | C/P; array berisi semua item tepat sekali |
-| GET/POST `/tasks/:id/links` | label,url,expected_version | GET semua; POST C/P |
-| DELETE `/tasks/:id/links/:link_id` | expected_version via If-Match | C/P, editable state |
+| PATCH/DELETE `/tasks/:id/comments/:comment_id` | body; DELETE tanpa body | Penulis; DELETE juga Supervisor |
+| POST `/tasks/:id/files` | name,size → sesi unggah Google Drive | C/P, editable state |
+| POST `/tasks/:id/files/:file_id/finish` | memeriksa ukuran dan isi file → task | C/P, editable state |
+| GET `/tasks/:id/files/:file_id/content` | satu rentang byte, maksimal 4 MiB | Semua |
+| DELETE `/tasks/:id/files/:file_id` | expected_version via If-Match | C/P/A, editable state |
 | GET `/tasks/:id/activity` | cursor,limit | Semua |
 | GET `/calendar` | start,end,category[],pic_id → projection+Hijri dates | Semua; rentang ≤93 hari |
 | GET/POST `/events` | filter rentang/PIC; create EventInput | Semua |
@@ -452,6 +468,7 @@ Semua path berikut relatif terhadap base path, kecuali health dan cron. Semua `:
 | GET `/healthz` | liveness tanpa rahasia | Publik, ringkas |
 | GET `/readyz` | kesiapan DB tanpa detail kredensial | Monitoring terotorisasi |
 | GET `/internal/cron/dispatch` | bounded batch → counts/request_id | Bearer CRON_SECRET, bukan cookie |
+| GET `/api/v1/internal/cron/files` | harian 03.00 WITA, maksimal 100 file → jumlah dihapus | Bearer CRON_SECRET, bukan cookie |
 
 Admin override pada resource menggunakan endpoint biasa dan field `admin_override_reason`; backend hanya mengaktifkan bypass hubungan C/P jika aktor Supervisor. State invariant dan larangan self-approval tidak bisa dibypass. CRUD reminder digabung dalam PUT seluruh rules agar reschedule atomik. Tidak ada API edit status bebas.
 
@@ -541,7 +558,7 @@ stateDiagram-v2
     [*] --> ToDo: Create
     ToDo --> InProgress: Start
     InProgress --> ToDo: Return to To Do
-    InProgress --> Done: Direct completion, review OFF
+    InProgress --> Done: Direct completion, tidak wajib review
     InProgress --> Review: Request Review
     Review --> Done: Approve
     Review --> InProgress: Request Changes / Cancel
@@ -550,17 +567,17 @@ stateDiagram-v2
 
 | Dari | Aksi | Ke | Guard dan efek wajib |
 |---|---|---|---|
-| Tidak ada | create | todo | PIC aktif; review OFF default; creator dari sesi |
+| Tidak ada | create | todo | PIC aktif; creator dari sesi |
 | todo | start | in_progress | Aktor PIC; task aktif; version sesuai |
 | in_progress | return-to-todo | todo | Aktor PIC; alasan; tidak ada review pending |
-| in_progress | complete | done | PIC; requires_review=false; tidak ada review pending; checklist seluruhnya checked jika ada; isi completion direct |
-| in_progress | request-review | review | PIC; reviewer aktif != PIC/pengaju; checklist seluruhnya checked jika ada; buat round pending |
+| in_progress | complete | done | PIC; tidak wajib review; tidak ada review pending; checklist seluruhnya checked jika ada; isi completion direct |
+| in_progress | request-review | review | PIC; reviewer aktif != PIC/pengaju, wajib Supervisor bila review wajib; checklist seluruhnya checked jika ada; minimal satu file kecuali tipe Lainnya; buat round pending |
 | review | approve | done | Reviewer round aktif; content_revision sesuai snapshot; isi completion review-approved dan completed_by reviewer |
 | review | request-changes | in_progress | Reviewer round aktif; komentar nonkosong; simpan komentar dan keputusan dalam transaksi |
 | review | cancel-review | in_progress | C/P/A; alasan; round cancelled; tidak ada completion |
 | done | reopen | in_progress | C/P/A; alasan; clear completion terkini; preserve history |
 
-Default checklist harus selesai untuk complete/submit review. Review pending selalu tepat satu untuk task berstatus Review dan tidak ada untuk status lain; service menjaganya atomik bersama transisi, dengan partial unique index sebagai pengaman. Link hasil kerja tidak wajib karena pekerjaan fisik dapat selesai tanpa file. Backend mengembalikan daftar item belum selesai jika ditolak. Menghapus checklist untuk memperbaiki scope dicatat di history.
+Default checklist harus selesai untuk complete/submit review. Review pending selalu tepat satu untuk task berstatus Review dan tidak ada untuk status lain; service menjaganya atomik bersama transisi, dengan partial unique index sebagai pengaman. File tidak wajib untuk penyelesaian langsung karena pekerjaan fisik dapat selesai tanpa file. Backend mengembalikan daftar item belum selesai jika ditolak. Menghapus checklist untuk memperbaiki scope dicatat di history.
 
 Tidak ada transisi todo → done atau todo → review pada rilis awal. Pengguna harus Mulai dahulu. Tidak ada transisi review → todo/done melalui drag bebas. Archived adalah flag terpisah; semua aksi mutasi selain restore diblokir. Arsip saat Review ditolak: cancel dulu. Restore mempertahankan status terakhir; Done tetap Done, sehingga pengubahan hasil tetap membutuhkan reopen.
 
@@ -568,17 +585,23 @@ Perubahan status serta completion metadata harus terjadi atomik dengan activity.
 
 ## 16. Optional Review Workflow
 
-### 16.1 Requires Review dan pemilihan reviewer
+### 16.1 Review wajib, sukarela, dan pemilihan reviewer
 
-OFF tidak melarang review; PIC boleh memilih jalur review sukarela. Reviewer yang telah dipilih pada metadata tidak otomatis membuat request. ON mewajibkan reviewer valid saat simpan dan menghilangkan opsi direct completion. Persyaratan ON tetap aktif setelah Request Changes, cancel, dan reopen.
+| Task | Jalur selesai |
+|---|---|
+| Konten/Flyer dengan PIC Staff | Wajib disetujui Supervisor aktif; tidak dapat dimatikan |
+| Konten/Flyer dengan PIC Supervisor | Langsung selesai atau review sukarela |
+| Dokumen dan Lainnya | Langsung selesai atau review sukarela |
 
-Saat OFF namun task sedang Review, task tetap harus disetujui atau dibatalkan dulu; PIC tidak bisa menyelesaikan task dengan mengabaikan review pending. Request Review menambah `review_sequence`, mengisi round baru dan snapshot `content_revision`.
+Server menghitung kewajiban ini dari tipe task dan role PIC saat aksi dilakukan; tidak ada sakelar per task. Kewajiban tetap berlaku setelah Request Changes, cancel, dan reopen. Pada jalur sukarela, reviewer boleh pengguna aktif mana pun selain PIC. Request Review untuk Konten, Flyer, dan Dokumen membutuhkan minimal satu file.
+
+Task yang sedang Review harus disetujui atau dibatalkan dulu; PIC tidak bisa menyelesaikannya dengan mengabaikan review pending. Request Review menambah `review_sequence`, mengisi round baru dan snapshot `content_revision`.
 
 ### 16.2 Menghindari approval basi
 
-Perubahan substantif adalah judul/deskripsi, checklist, link hasil, PIC/reviewer, priority, deadline, related event, dan requires_review. Setiap perubahan menaikkan task version dan content_revision. Perubahan itu dilarang selama Review. Komentar biasa tetap boleh dan tidak mengubah snapshot hasil kerja atau task version.
+Perubahan substantif adalah judul/deskripsi, checklist, file, tipe, PIC, priority, deadline, dan related event. Setiap perubahan menaikkan task version dan content_revision. Perubahan itu dilarang selama Review. Komentar biasa tetap boleh dan tidak mengubah snapshot hasil kerja atau task version.
 
-Untuk mengganti hasil/reviewer saat Review: Cancel Review dengan alasan → edit metadata → Request Review baru. Putaran lama tetap cancelled. Pergantian PIC ke pengguna yang sama dengan reviewer ditolak sampai reviewer diganti/dikosongkan; jika review ON, reviewer tidak boleh kosong.
+Untuk mengganti hasil/reviewer saat Review: Cancel Review dengan alasan → edit metadata → Request Review baru. Putaran lama tetap cancelled. Pergantian PIC ke pengguna yang sama dengan reviewer ditolak sampai reviewer diganti/dikosongkan.
 
 Approve dan Request Changes menerima `review_id` serta `expected_version`; backend memastikan round masih pending, actor reviewer, actor bukan PIC/pengaju, dan snapshot masih cocok. Dua aksi bersamaan: hanya satu commit, yang lain 409. Notifikasi lama tidak memberi otorisasi baru.
 
@@ -731,7 +754,7 @@ Percayai forwarded headers hanya dari proxy/provider yang terkonfigurasi. API de
 - Runtime DB role least privilege untuk tabel aplikasi; role migrasi terpisah untuk DDL. TLS database wajib; tidak hardcode DSN.
 - Environment secrets berbeda untuk dev/preview/prod, tidak memakai prefix public untuk secret, tidak dikirim ke frontend bundle. Scan repository untuk secret pada CI.
 - Log terstruktur berisi request_id, actor_id bila perlu, action, status, latency, dan error code. Jangan log body pekerjaan atau kredensial secara default. Audit adalah catatan bisnis; operational log bukan penggantinya.
-- Tidak ada file upload, fetch preview link, atau eksekusi kode hasil input pengguna.
+- File hanya diterima sesuai tipe tugas; ukuran dan isi awalnya diperiksa server sebelum dianggap sah. File privat, sesi diperiksa pada setiap pembacaan, dan selain gambar/video selalu dikirim sebagai unduhan. Tidak ada fetch preview link atau eksekusi isi file.
 
 ### 20.4 Backup, restore, dan observability
 
@@ -765,8 +788,8 @@ Environment variables minimal:
 
 | Lokasi | Variabel |
 |---|---|
-| Web server | API_ORIGIN; environment marker; adapter config |
-| Backend | APP_ENV; APP_ORIGIN; DATABASE_URL pooled; CSRF_SECRET; RATE_LIMIT_SECRET; IDEMPOTENCY_SECRET; CRON_SECRET; VAPID_PUBLIC_KEY; VAPID_PRIVATE_KEY; VAPID_SUBJECT; PUSH_ENABLED; CRON_ENABLED; LOG_LEVEL |
+| Web server | API_ORIGIN; UPLOAD_ORIGIN (opsional, dibaca saat build); environment marker; adapter config |
+| Backend | APP_ENV; APP_ORIGIN; DATABASE_URL pooled; CSRF_SECRET; RATE_LIMIT_SECRET; IDEMPOTENCY_SECRET; CRON_SECRET; DRIVE_CLIENT_ID; DRIVE_CLIENT_SECRET; DRIVE_REFRESH_TOKEN; DRIVE_FOLDER_ID; VAPID_PUBLIC_KEY; VAPID_PRIVATE_KEY; VAPID_SUBJECT; PUSH_ENABLED; CRON_ENABLED; LOG_LEVEL |
 | Migration/backup runner saja | DATABASE_DIRECT_URL; credentials backup sesuai provider |
 | Frontend public | Nama aplikasi dan konfigurasi publik seperlunya; public VAPID key dapat lewat `/push/config` |
 
@@ -818,7 +841,7 @@ Pengujian push end-to-end memakai perangkat uji nyata dan payload sintetis; auto
 | PIC mencoba approve sendiri via API | 403 SELF_APPROVAL_FORBIDDEN, tidak ada state change |
 | Reviewer dipilih sama dengan PIC | 422 INVALID_REVIEWER sebelum simpan |
 | Reviewer membuka notifikasi putaran lama | Detail current state; tombol keputusan tidak aktif, API 409 REVIEW_NOT_PENDING |
-| Requires Review ON tanpa reviewer aktif | 422; jangan otomatis OFF |
+| Konten/Flyer milik Staff tanpa Supervisor aktif sebagai reviewer | Request Review ditolak; review wajib tidak otomatis mati |
 | Dua keputusan review simultan | Lock + version; hanya satu berhasil |
 | Task Done ingin diedit | 409 REOPEN_REQUIRED; komentar tetap boleh |
 | Hapus event dengan linked tasks | Archive event, task tetap ada dan referensi ditandai archived |
@@ -847,8 +870,8 @@ Jangan membuat estimasi tanggal rilis seolah kapasitas developer sudah diketahui
 | Milestone | Deliverables | Acceptance criteria / exit gate |
 |---|---|---|
 | M1 — Foundation, database, auth | Monorepo, tooling, CI, initial migrations, bootstrap, login/logout, user management, OpenAPI baseline, deployment spike | Dua sesi role berbeda berjalan; cookie+CSRF melalui proxy diuji; preview DB terpisah; Go/Chi nested routes berjalan di Vercel; last-supervisor guard dan reset password diuji; keputusan biaya hosting dicatat |
-| M2 — Task & Direct Completion | Task CRUD/archive, PIC, checklist/comments/links, list/Kanban, activity, dashboard awal | Alvin/Sultan masing-masing create→start→done; method direct benar dan completion CHECK dasar berlaku; unauthorized edits ditolak; concurrency/idempotency dan guard deaktivasi PIC task terbuka lulus; assignment inbox dibuat tanpa mensyaratkan push |
-| M3 — Optional Review | Requires Review default OFF, rounds, approve/changes/cancel/reopen, reviewer change | Review Sultan→Alvin dan Alvin→Sultan; self-approval ditolak; ON tidak bisa direct; approval basi dan cancel race ditolak; history completion lama bertahan |
+| M2 — Task & Direct Completion | Task CRUD/archive, PIC, checklist/comments, list/Kanban, activity, dashboard awal | Alvin/Sultan masing-masing create→start→done; method direct benar dan completion CHECK dasar berlaku; unauthorized edits ditolak; concurrency/idempotency dan guard deaktivasi PIC task terbuka lulus; assignment inbox dibuat tanpa mensyaratkan push |
+| M3 — Review & File | Tipe tugas, file hasil kerja, review wajib/sukarela, rounds, edit/hapus komentar, approve/changes/cancel/reopen, reviewer change | Review Sultan→Alvin dan Alvin→Sultan; self-approval ditolak; Konten/Flyer milik Staff tidak bisa direct; approval basi dan cancel race ditolak; history completion lama bertahan |
 | M4 — Marketing & Dual Calendar | Event CRUD, FullCalendar month/week, task projection, filters, linked progress, Hijri provider | Deadline tidak duplikat; all-day/date-only/timed benar di WITA; data referensi Hijriyah punya provenance/fixtures, fallback berlabel; update Gregorian tidak dipengaruhi perubahan dataset |
 | M5 — Event Reminder | Rules H-7/H-3/H-1/custom, generation, cron, inbox, reschedule/dedup | Cron nyata pada environment yang sesuai; manual staging job terotorisasi; overlap tidak duplikat; archive/reschedule membatalkan pending; catch-up dan secret tests lulus |
 | M6 — PWA & Push | Manifest/icons/SW, install guidance, notification center lengkap/preferences, subscriptions/deliveries/retry | PWA dapat diinstal pada perangkat kompatibel; opt-in/denied bekerja; inbox tetap ada saat push gagal; logout mencegah delivery berikutnya; invalid subscriptions, retry, deep link dan SW update diuji |
@@ -861,7 +884,7 @@ Inbox schema dan writer tersedia sejak M2/M3 agar mutasi domain konsisten; UI no
 - [ ] Semua FR dan US memiliki implementasi serta bukti acceptance yang relevan.
 - [ ] Supervisor memiliki seluruh kemampuan Staff ditambah administrasi; permission diuji lewat API, bukan hanya tombol.
 - [ ] Direct completion dan review-approved memiliki identitas aktor, waktu server, method berbeda, dan history yang tidak hilang saat reopen.
-- [ ] Requires Review default OFF; ON tidak dapat diselesaikan langsung; tidak ada self-approval atau admin force-approve.
+- [ ] Konten/Flyer milik Staff tidak dapat diselesaikan tanpa persetujuan Supervisor; tidak ada self-approval atau admin force-approve.
 - [ ] Semua transisi, perubahan reviewer/PIC, archive/restore, dan perubahan kebijakan tervalidasi backend dalam transaksi.
 - [ ] Kalender memakai WITA, task projection tanpa record duplikat, Gregorian sumber tanggal, Hijriyah jelas metode/cakupannya.
 - [ ] Reminder/push memiliki dedup, retry, cancellation, invalid subscription handling, dan cron auth; inbox tahan terhadap kegagalan push.
@@ -881,13 +904,13 @@ Inbox schema dan writer tersedia sejak M2/M3 agar mutasi domain konsisten; UI no
 | OQ-01 | Budget dan pemilik akun Vercel/Neon/domain | Target Vercel tetap; jangan asumsikan Hobby boleh untuk bisnis | Sebelum production dan aktivasi cron berbayar |
 | OQ-02 | Apakah satu PIC/reviewer cukup | Satu PIC dan satu reviewer/task, satu PIC/event | Sebelum M2 schema final |
 | OQ-03 | Penerima reminder dan jam default | Creator+PIC, 09.00 WITA | Sebelum UAT M5 |
-| OQ-04 | Bolehkah creator mematikan review wajib | Ya dengan alasan/history; PIC non-creator tidak | Sebelum UAT M3 |
-| OQ-05 | Kebijakan checklist sebelum selesai/submit | Semua item checked, tanpa kewajiban link | Sebelum UAT M2 |
+| OQ-04 | Bolehkah creator mematikan review wajib | Tidak. Review wajib mengikuti tipe dan role PIC; dikonfirmasi 31 Desember 2026 | Selesai |
+| OQ-05 | Kebijakan checklist sebelum selesai/submit | Semua item checked, tanpa kewajiban file; dikonfirmasi 31 Desember 2026 | Selesai |
 | OQ-06 | Sumber/tahun Hijriyah Indonesia yang akan didukung | Referensi resmi tervalidasi; fallback perkiraan | Gate M4; sumber asli belum diunduh dalam penyusunan PRD |
 | OQ-07 | Perangkat/browser Sultan dan Alvin | Responsive Chromium desktop/Android; iOS diuji jika digunakan | Sebelum M6 selesai |
 | OQ-08 | Retensi, backup destination, akses pemulihan | Retensi bagian 13; target RPO 24 jam/RTO 4 jam | Gate production |
 | OQ-09 | Kebutuhan keterlambatan reminder yang dapat diterima | Cron 5 menit, target sehat ≤10 menit; bukan alarm presisi | Sebelum M5 production |
-| OQ-10 | Kebijakan akses komentar tim | Semua user aktif boleh komentar; append-only | Sebelum UAT M2 |
+| OQ-10 | Kebijakan komentar tim | Semua user aktif boleh komentar; dapat diedit/dihapus sesuai §5.1; dikonfirmasi 31 Desember 2026 | Selesai |
 
 Default di atas memungkinkan pembangunan tanpa memperluas scope. Jika jawaban berubah, perbarui bagian terkait, migrasi/contract/tests, serta catat keputusan. Jangan menyatakan asumsi sebagai keputusan pengguna.
 

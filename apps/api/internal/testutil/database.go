@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/pressly/goose/v3"
@@ -41,6 +42,9 @@ func NewDatabase(t *testing.T) (string, *sql.DB) {
 	return target.String(), open(t, target.String())
 }
 
+// Role marketing_app berlaku se-cluster; test paralel tidak boleh membuatnya bersamaan.
+var migrating sync.Mutex
+
 // NewMigratedDatabase mengembalikan URL login runtime (anggota marketing_app) pada
 // schema terbaru, serta koneksi pemilik untuk memeriksa hasil.
 func NewMigratedDatabase(t *testing.T) (string, *sql.DB) {
@@ -50,7 +54,10 @@ func NewMigratedDatabase(t *testing.T) (string, *sql.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := provider.Up(t.Context()); err != nil {
+	migrating.Lock()
+	_, err = provider.Up(t.Context())
+	migrating.Unlock()
+	if err != nil {
 		t.Fatal(err)
 	}
 	return AppURL(t, target, owner), owner
